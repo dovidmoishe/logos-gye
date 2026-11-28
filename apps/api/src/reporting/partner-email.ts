@@ -1,6 +1,22 @@
 import nodemailer from "nodemailer";
 
-type Message = { to: string; subject: string; text: string; messageId: string };
+type Message = { to: string; subject: string; text: string; html: string; messageId: string };
+
+const notifications = {
+  invitation: ["You have a Logos invitation", "Sign in with this email address to review your invitation."],
+  "check-in": ["Could you check in?", "You and your Logos partner asked for a heads-up after a filter block. A quick, kind message might help. Sign in to see your agreement."],
+  weekly: ["Your Logos weekly report is ready", "Sign in to view your weekly report."],
+} as const;
+
+export function partnerMailContent(kind: keyof typeof notifications, link: string) {
+  const [subject, body] = notifications[kind];
+  const href = link.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return {
+    subject,
+    text: body + "\n\n" + link,
+    html: `<p>${body}</p><p><a href="${href}">Open Logos</a></p>`,
+  };
+}
 
 export function partnerEmailTransport(from: string, apiKey?: string, smtpUrl?: string) {
   if (apiKey && smtpUrl) throw new Error("Choose one partner email transport.");
@@ -12,7 +28,7 @@ export function partnerEmailTransport(from: string, apiKey?: string, smtpUrl?: s
           redirect: "error",
           signal: AbortSignal.timeout(15000),
           headers: { authorization: "Bearer " + apiKey, "content-type": "application/json" },
-          body: JSON.stringify({ from, to: message.to, subject: message.subject, text: message.text }),
+          body: JSON.stringify({ from, to: message.to, subject: message.subject, text: message.text, html: message.html }),
         });
         if (!response.ok) throw new Error("Senviok HTTP " + response.status);
         // A successful HTTP response means the provider accepted the message.

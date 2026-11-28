@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { access } from "node:fs/promises";
 import { alertCooldown } from "./live";
 import { importWeek } from "./gateway";
-import { partnerEmailTransport } from "./partner-email";
+import { partnerEmailTransport, partnerMailContent } from "./partner-email";
 import { Database } from "../db/connection";
 import { day, monday, reportScope, week } from "./week";
 
@@ -163,19 +163,7 @@ export class PartnerReportWorker
           await this.transport!.send({
             to: job.invite_address,
             messageId: `<${job.agreement_id}.${period}${checkIn ? ".check-in" : ""}@logos.notifications>`,
-            subject: invitation
-              ? "You have a Logos invitation"
-              : checkIn
-                ? "Could you check in?"
-                : "Your Logos weekly report is ready",
-            text:
-              (invitation
-                ? "Sign in with this email address to review your invitation."
-                : checkIn
-                  ? "You and your Logos partner asked for a heads-up after a filter block. A quick, kind message might help. Sign in to see your agreement."
-                  : "Sign in to view your weekly report.") +
-              "\n\n" +
-              this.link,
+            ...partnerMailContent(job.kind, this.link),
           });
         } catch {
           const delay = Math.min(
