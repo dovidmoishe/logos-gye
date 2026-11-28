@@ -695,3 +695,11 @@ dialog button.secondary + button {
     gap: 5px;
   }
 }
+
+.report-direction {
+  margin-block: 1.25rem;
+}
+.report-direction > h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}

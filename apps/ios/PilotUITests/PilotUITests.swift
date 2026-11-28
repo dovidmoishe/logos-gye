@@ -199,7 +199,7 @@ final class PilotUITests: XCTestCase {
         XCTAssertFalse(app.textFields["Email"].exists)
         if useInbox {
             app.buttons["Verify code"].tap()
-            XCTAssertTrue(app.staticTexts["Enter the full code from the email."].waitForExistence(timeout: 3))
+            XCTAssertTrue(app.staticTexts["Enter the 6-digit code from the email."].waitForExistence(timeout: 3))
         }
         input.tap()
         let code = try useInbox ? readLocalEmailCode(sentTo: email) : XCTUnwrap(environment["LOGOS_TEST_READER_OTP"])
@@ -250,7 +250,7 @@ final class PilotUITests: XCTestCase {
             create.tap()
             XCTAssertTrue(app.staticTexts[partner].waitForExistence(timeout: 8))
             app.buttons["Cancel invitation"].tap()
-            XCTAssertTrue(app.staticTexts["Outgoing · Revoked"].waitForExistence(timeout: 8))
+            XCTAssertTrue(app.staticTexts["Your report · Revoked"].waitForExistence(timeout: 8))
         }
         app.tabBars.buttons["Read"].tap()
         options.tap()
@@ -270,7 +270,7 @@ final class PilotUITests: XCTestCase {
             let result = try JSONDecoder().decode(Search.self, from: Data(contentsOf: search))
             if let message = result.messages.first {
                 let body = try JSONDecoder().decode(Body.self, from: Data(contentsOf: inbox.appending(path: "message/" + message.ID)))
-                if let digits = body.Text.range(of: #"(?m)^\s*([0-9]{6,10})\s*$"#, options: .regularExpression) {
+                if let digits = body.Text.range(of: #"(?m)^\s*([0-9]{6})\s*$"#, options: .regularExpression) {
                     return body.Text[digits].trimmingCharacters(in: .whitespacesAndNewlines)
                 }
             }
@@ -283,7 +283,7 @@ final class PilotUITests: XCTestCase {
         }
         let file = FileManager.default.temporaryDirectory.appending(path: email + ".otp")
         for _ in 0..<120 {
-            if let code = try? String(contentsOf: file, encoding: .utf8), code.range(of: #"^[0-9]{6,10}$"#, options: .regularExpression) != nil {
+            if let code = try? String(contentsOf: file, encoding: .utf8), code.range(of: #"^[0-9]{6}$"#, options: .regularExpression) != nil {
                 try FileManager.default.removeItem(at: file)
                 return code
             }

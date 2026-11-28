@@ -66,6 +66,8 @@ export class Agreements {
       .select({
         id: agreements.id,
         owner: owner.username,
+        canShareBack: sql<boolean>`(${agreements.recipient} = ${user.id} and ${agreements.status} = 'Connected'
+          and exists (select 1 from devices where owner=${user.id} and (installation_id is not null or credential_digest is not null))) is true`,
         recipient: sql<string>`coalesce(${recipient.username}, ${agreements.inviteAddress})`,
         createdAt: agreements.createdAt,
         ownerAlerts: sql<boolean>`${agreements.ownerAlertsAt} is not null`,
@@ -80,7 +82,15 @@ export class Agreements {
       .where(or(eq(agreements.owner, user.id), addressedTo(user)))
       .orderBy(desc(agreements.createdAt));
   }
-  async invite(user: Party, username: unknown, acceptedScope: unknown) {
+  async shareBack(user: Party, id: string, acceptedScope: unknown) {
+    const [source] = await this.db.select({ username: accounts.username })
+      .from(agreements).innerJoin(accounts, eq(accounts.id, agreements.owner))
+      .where(and(eq(agreements.id, id), eq(agreements.recipient, user.id),
+        eq(agreements.status, "Connected"), eq(agreements.scope, scope)));
+    if (!source) throw new NotFoundException("This partner connection is unavailable.");
+    return this.invite(user, source.username, acceptedScope, id);
+  }
+  async invite(user: Party, username: unknown, acceptedScope: unknown, reverseOf?: string) {
     if (acceptedScope !== scope || typeof username !== "string")
       throw new BadRequestException(
         "Confirm the weekly report scope and enter a partner username.",
@@ -105,6 +115,18 @@ export class Agreements {
         .from(accounts)
         .where(eq(accounts.id, user.id))
         .for("update");
+      if (reverseOf) {
+        const original = await tx.execute(sql`
+          select 1 from account_agreements where id=${reverseOf} and recipient=${user.id}
+            and owner=${recipient?.id ?? ""} and status='Connected' and scope=${scope} for share
+        `);
+        if (!original.rowCount) throw new NotFoundException("This partner connection is unavailable.");
+        const device = await tx.execute(sql`
+          select 1 from devices where owner=${user.id} and (installation_id is not null or credential_digest is not null)
+          order by id limit 1 for share
+        `);
+        if (!device.rowCount) throw new BadRequestException("Connect your iPhone before sharing your report.");
+      }
       const [recent] = await tx
         .select({ count: sql<number>`count(*)::int` })
         .from(agreements)
@@ -369,6 +391,9 @@ export class AgreementsController {
     @Param("id") id: string,
   ) {
     return this.agreements.weeklyReport(await this.accounts.owner(req), id);
+  }
+  @Post(":id/share-back") async shareBack(@Req() req: Request, @Param("id") id: string, @Body("scope") scope: unknown) {
+    return this.agreements.shareBack(await this.accounts.owner(req), id, scope);
   }
   @Post() async invite(
     @Req() req: Request,

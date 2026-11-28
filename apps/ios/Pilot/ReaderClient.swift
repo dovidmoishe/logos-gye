@@ -270,6 +270,10 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
         struct Saved: Decodable { let checkedAt: Double }
         let _: Saved = try await apiRequest("account/devices/check", method:"POST", body:["installation":installationID(),"outcome":outcome],personal:true)
     }
+    func shareBack(with agreement: PartnerAgreement) async throws -> [PartnerAgreement] {
+        try await apiRequest("account/agreements/" + agreement.id.uuidString.lowercased() + "/share-back", method: "POST", body: ["scope": PartnerAgreement.scope], personal: true)
+    }
+
     func setAlerts(for agreement: PartnerAgreement, enabled: Bool) async throws -> [PartnerAgreement] {
         try await apiRequest("account/agreements/" + agreement.id.uuidString.lowercased() + "/alerts", method:"PATCH", body:["enabled":enabled],personal:true)
     }

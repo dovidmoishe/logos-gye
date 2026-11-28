@@ -325,12 +325,12 @@ struct ReaderSignIn: View {
                 } else if let sentTo {
                     heading("Check your email", account.usesLocalTestInbox ? "Open Mailpit on your Mac and enter the code for " + sentTo + "." : "Enter the code sent to " + sentTo + ".")
                     field("Email code", icon: "number", active: focus == .code) {
-                        TextField("Enter code", text: $code)
+                        TextField("6-digit code", text: $code)
                             .accessibilityLabel("Email code").keyboardType(.numberPad).textContentType(.oneTimeCode)
                             .focused($focus, equals: .code)
                             .onChange(of: code) { _, value in
                                 let digits = value.filter { $0.isNumber }.compactMap(\.wholeNumberValue).filter { $0 < 10 }
-                                code = digits.prefix(8).map(String.init).joined()
+                                code = digits.prefix(6).map(String.init).joined()
                             }
                     }.disabled(busy)
                     feedback
@@ -393,8 +393,8 @@ struct ReaderSignIn: View {
 
     private func verify(_ address: String) {
         guard !busy else { return }
-        guard code.count == 8 else {
-            message = "Enter the full code from the email."
+        guard code.count == 6 else {
+            message = "Enter the 6-digit code from the email."
             focus = .code
             return
         }

@@ -30,7 +30,7 @@ API_ORIGIN sets the Next.js proxy upstream at build time.
 
 ## Scripture and Logos accounts
 
-Logos issues its own passwordless sessions. The dashboard and iPhone request an eight-digit code from `POST /api/auth/otp` and submit the code and returned challenge to `POST /api/auth/verify`. Codes expire after ten minutes, allow five guesses, and can be used once. Sessions last 30 days. The dashboard uses an HTTP-only cookie and the iPhone stores its bearer token in Keychain.
+Logos issues its own passwordless sessions. The dashboard and iPhone request a six-digit code from `POST /api/auth/otp` and submit the code and returned challenge to `POST /api/auth/verify`. Codes expire after ten minutes, allow five guesses, and can be used once. Sessions last 30 days. The dashboard uses an HTTP-only cookie and the iPhone stores its bearer token in Keychain.
 
 Configure `SENVIOK_API_KEY` and the verified `PARTNER_MAIL_FROM` on the API, or use `PARTNER_SMTP_URL` for local Mailpit delivery. Both clients prompt for email again after upgrading. Verification reuses the existing local reading UUID for that email, preserving devices and partner relationships. The API still accepts valid Supabase JWTs from older clients and supports the legacy pilot dashboard login.
 

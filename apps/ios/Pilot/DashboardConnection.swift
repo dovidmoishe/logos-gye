@@ -145,6 +145,7 @@ struct PartnerAgreement: Decodable, Identifiable {
     let owner: String
     let status: String
     let expiresAt: Double
+    let canShareBack: Bool?
     let ownerAlerts: Bool?
     let partnerAlerts: Bool?
 }
@@ -153,6 +154,7 @@ struct PartnerInformation: View {
     @EnvironmentObject private var account: ReaderAccount
     @Environment(\.scenePhase) private var phase
     @State private var dashboard: URL?
+    @State private var shareTarget: PartnerAgreement?
     @State private var rows: [PartnerAgreement] = []
     @State private var busy = false
     @State private var loaded = false
@@ -174,13 +176,23 @@ struct PartnerInformation: View {
                         let outgoing = row.owner.lowercased() == email.lowercased()
                         VStack(alignment: .leading, spacing: 6) {
                             Text(outgoing ? row.recipient : row.owner).font(.headline)
-                            Text((outgoing ? "Outgoing" : "Incoming") + " · " + row.status).font(.subheadline).foregroundStyle(.secondary)
+                            Text((outgoing ? "Your report" : "Their report") + " · " + row.status).font(.subheadline).foregroundStyle(.secondary)
                             if row.status == "Pending" {
                                 Text("Expires " + Date(timeIntervalSince1970: row.expiresAt / 1000).formatted(date: .abbreviated, time: .omitted)).font(.caption)
                             }
                             if row.status == "Connected" {
                                 let approved = (outgoing ? row.ownerAlerts : row.partnerAlerts) == true
                                 let otherApproved = (outgoing ? row.partnerAlerts : row.ownerAlerts) == true
+                                let reverse = rows.first { $0.owner == row.recipient && $0.recipient == row.owner && ["Connected", "Pending"].contains($0.status) }
+                                if let reverse {
+                                    Text(reverse.status == "Connected" ? "Sharing both ways" : "Return invitation pending").font(.footnote)
+                                } else if !outgoing {
+                                    if row.canShareBack == true {
+                                        Button("Share my report too") { shareTarget = row }
+                                    } else {
+                                        Text("Connect your iPhone to share your report back.").font(.footnote)
+                                    }
+                                }
                                 if row.recipient.contains("@") {
                                     Toggle("Check-in emails", isOn: Binding(get: { approved }, set: { enabled in
                                         Task { _ = await update { try await account.setAlerts(for: row, enabled: enabled) } }
@@ -250,6 +262,12 @@ struct PartnerInformation: View {
         }
         .onChange(of: phase) { _, value in
             if value == .active { Task { await refresh() } }
+        }
+        .alert("Share your weekly report?", isPresented: Binding(get: { shareTarget != nil }, set: { if !$0 { shareTarget = nil } }), presenting: shareTarget) { row in
+            Button("Send invitation") { Task { _ = await update { try await account.shareBack(with: row) } } }
+            Button("Cancel", role: .cancel) {}
+        } message: { row in
+            Text("Invite " + row.owner + " to see weekly blocked-request counts from your iPhone. Sharing starts when they accept.")
         }
         .sheet(isPresented: $signingIn) { NavigationStack { ReaderSignIn { signingIn = false } } }
     }

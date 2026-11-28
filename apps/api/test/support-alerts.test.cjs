@@ -131,8 +131,25 @@ test("automatic device ownership, mutual support alerts and grouped live counts"
     status: "awaiting_events",
     groupedRequests: null,
   });
+  assert.equal((await agreements.list(partner))[0].canShareBack, false);
+  await assert.rejects(agreements.shareBack(partner, agreement.id, reportScope), /Connect your iPhone/);
+  await service.connectInstallation(partner.id, randomUUID(), true, null);
+  assert.equal((await agreements.list(partner))[0].canShareBack, true);
+  await assert.rejects(agreements.shareBack(owner, agreement.id, reportScope), /unavailable/);
+  await assert.rejects(agreements.shareBack(partner, agreement.id, "other"), /scope/);
+  const invitations = await Promise.allSettled([
+    agreements.shareBack(partner, agreement.id, reportScope),
+    agreements.shareBack(partner, agreement.id, reportScope),
+  ]);
+  assert.equal(invitations.filter(r => r.status === "fulfilled").length, 1);
+  const reverse = (await agreements.list(owner)).find(r => r.owner === partner.username);
+  assert.equal(reverse.status, "Pending");
+  await assert.rejects(agreements.weeklyReport(owner, reverse.id));
+  await agreements.respond(owner, reverse.id, "accept", reportScope);
+  assert.deepEqual(await agreements.liveReport(owner, reverse.id), { status: "off", groupedRequests: null });
   await agreements.respond(partner, agreement.id, "revoke");
   await send([row()]);
   assert.equal(await jobs(), 0);
   await assert.rejects(activity());
+  assert.equal((await agreements.list(owner)).find(r => r.id === reverse.id).status, "Connected");
 });

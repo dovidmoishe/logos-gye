@@ -19,6 +19,7 @@ type Agreement = {
   recipient: string;
   ownerAlerts: boolean;
   partnerAlerts: boolean;
+  canShareBack?: boolean;
   expiresAt: number;
   createdAt: number;
   status: "Pending" | "Connected" | "Expired" | "Revoked" | "Declined";
@@ -124,6 +125,7 @@ export function AccountAgreements({ username }: { username: string }) {
   const [rows, setRows] = useState<Agreement[]>([]);
   const [recipient, setRecipient] = useState("");
   const [consent, setConsent] = useState(false);
+  const [confirmShare, setConfirmShare] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -161,7 +163,7 @@ export function AccountAgreements({ username }: { username: string }) {
     if (await run(() => api.patch("/agreements/" + id, { action, scope }))) {
       setNotice(
         action === "accept"
-          ? "Weekly scope accepted."
+          ? "Invitation accepted."
           : action === "decline"
             ? "Invitation declined."
             : "Access revoked.",
@@ -210,6 +212,15 @@ export function AccountAgreements({ username }: { username: string }) {
   }
   function agreement(row: Agreement) {
     const outgoing = row.owner === username;
+    const reverse = current.find((other) => other.owner === row.recipient && other.recipient === row.owner);
+    const offerReturn = !outgoing && row.status === "Connected" && !reverse;
+    let sharingDetail = "Weekly grouped counts";
+    if (row.status === "Pending") {
+      const expires = new Date(row.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      sharingDetail = "Invitation expires " + expires;
+    } else if (row.status === "Connected" && reverse) {
+      sharingDetail = reverse.status === "Connected" ? "Sharing both ways" : "Return invitation pending";
+    }
     return (
       <li className="agreement" key={row.id}>
         <div className="person-line">
@@ -223,24 +234,16 @@ export function AccountAgreements({ username }: { username: string }) {
           <div>
             <strong>{outgoing ? row.recipient : row.owner}</strong>
             <small>
-              {outgoing
-                ? "Your accountability partner"
-                : "You’re their accountability partner"}
+              {row.status === "Pending"
+                ? outgoing ? "Waiting for their response" : "Invited you to receive their report"
+                : outgoing ? "Your weekly report" : "Their weekly report"}
             </small>
           </div>
           <span className="chip" data-status={row.status}>
             {row.status}
           </span>
         </div>
-        <small className="agreement-detail">
-          {row.status === "Pending"
-            ? "Invitation expires " +
-              new Date(row.expiresAt).toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-              })
-            : "Weekly grouped counts"}
-        </small>
+        <small className="agreement-detail">{sharingDetail}</small>
         {row.status === "Connected" && row.recipient.includes("@") && (
           <div className="agreement-detail">
             <label className="consent">
@@ -264,6 +267,25 @@ export function AccountAgreements({ username }: { username: string }) {
             </small>
           </div>
         )}
+        {offerReturn && (
+          <div className="agreement-detail">
+            {row.canShareBack ? (confirmShare === row.id ? (
+              <>
+                <p>Invite {row.owner} to see weekly blocked-request counts from your iPhone. Sharing starts when they accept.</p>
+                <div className="row-actions">
+                  <button className="primary" disabled={busy} onClick={async () => {
+                    if (await run(() => api.post("/agreements/" + row.id + "/share-back", { scope }))) {
+                      setConfirmShare(null);
+                      setNotice("Invitation sent. Your partner can accept it in Logos.");
+                    }
+                  }}>Send invitation</button>
+                  <button className="textlink" disabled={busy} onClick={() => setConfirmShare(null)}>Cancel</button>
+                </div>
+              </>
+            ) : <button className="secondary" disabled={busy} onClick={() => setConfirmShare(row.id)}>Share my report too</button>)
+            : <small>To share your report back, first sign in to Logos on your iPhone.</small>}
+          </div>
+        )}
         <div className="row-actions">
           {row.status === "Pending" && !outgoing && (
             <>
@@ -272,7 +294,7 @@ export function AccountAgreements({ username }: { username: string }) {
                 disabled={busy}
                 onClick={() => respond(row.id, "accept")}
               >
-                <Check size={15} /> Accept weekly scope
+                <Check size={15} /> Accept invitation
               </button>
               <button
                 className="secondary"
@@ -299,7 +321,7 @@ export function AccountAgreements({ username }: { username: string }) {
               disabled={busy}
               onClick={() => respond(row.id, "revoke")}
             >
-              {row.status === "Pending" ? "Cancel invitation" : "Revoke access"}
+              {row.status === "Pending" ? "Cancel invitation" : outgoing ? "Stop sharing my report" : "Stop receiving this report"}
             </button>
           )}
         </div>
@@ -332,7 +354,7 @@ export function AccountAgreements({ username }: { username: string }) {
           </div>
           {loaded && (
             <small>
-              {current.filter((a) => a.status === "Connected").length} connected
+              {new Set(current.filter((a) => a.status === "Connected").map((a) => a.owner === username ? a.recipient : a.owner)).size} connected partners
               · {current.filter((a) => a.status === "Pending").length} pending
             </small>
           )}
@@ -349,7 +371,15 @@ export function AccountAgreements({ username }: { username: string }) {
           {!loaded && busy && <p role="status">Loading agreements…</p>}
           {loaded &&
             (current.length ? (
-              <ul>{current.map(agreement)}</ul>
+              <>
+                {[
+                  { title: "Invitations", items: current.filter((a) => a.status === "Pending") },
+                  { title: "Reports you share", items: current.filter((a) => a.status === "Connected" && a.owner === username) },
+                  { title: "Reports you receive", items: current.filter((a) => a.status === "Connected" && a.owner !== username) },
+                ].filter((group) => group.items.length).map((group) => (
+                  <section key={group.title} className="report-direction"><h3>{group.title}</h3><ul>{group.items.map(agreement)}</ul></section>
+                ))}
+              </>
             ) : (
               <div className="quiet-empty">
                 <UsersRound size={24} />
@@ -460,7 +490,14 @@ export function AccountAgreements({ username }: { username: string }) {
           </details>
         )}
       </div>
-      <ReportPreview />
+      <aside className="panel report-panel">
+        <h2>What gets shared</h2>
+        <p>Your partner sees a weekly count of grouped filter blocks. Website names and personal check-ins stay private.</p>
+        <details>
+          <summary>How two-way sharing works</summary>
+          <p>Once you receive someone’s report, connect your own iPhone and choose “Share my report too.” They can then accept your invitation. Either direction can be ended separately.</p>
+        </details>
+      </aside>
     </div>
   );
 }

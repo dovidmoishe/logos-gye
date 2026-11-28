@@ -109,7 +109,7 @@ export class EmailAuthController {
     const email = normalizeEmail(input);
     const challenge = randomBytes(32).toString("base64url");
     const challengeHash = digest(challenge);
-    const code = randomInt(100_000_000).toString().padStart(8, "0");
+    const code = randomInt(1_000_000).toString().padStart(6, "0");
     const codeHash = digest(challenge + code);
     const now = Date.now();
     await this.clearExpired(now);
@@ -147,7 +147,8 @@ export class EmailAuthController {
       typeof challenge !== "string" ||
       !/^[\w-]{43}$/.test(challenge) ||
       typeof token !== "string" ||
-      !/^\d{8}$/.test(token)
+      // Existing eight-digit challenges can finish during their ten-minute lifetime.
+      !/^(?:\d{6}|\d{8})$/.test(token)
     )
       throw invalidCode();
     const now = Date.now();

@@ -25,7 +25,7 @@ test("email sign-in delivers through Senviok and issues revocable web and phone 
       new Headers(options.headers).get("authorization"),
       "Bearer test-only",
     );
-    code = message.text.match(/\b\d{8}\b/)[0];
+    code = message.text.match(/\b\d{6}\b/)[0];
     assert.match(message.html, new RegExp(`>${code}<`));
     assert.match(message.html, /expires in 10 minutes/);
     return Response.json({ id: "test-receipt" });
@@ -62,7 +62,7 @@ test("email sign-in delivers through Senviok and issues revocable web and phone 
     post("verify", { email, challenge, token, client });
   for (let i = 0; i < 5; i++)
     assert.equal(
-      (await verify(code === "00000000" ? "00000001" : "00000000")).status,
+      (await verify(code === "000000" ? "000001" : "000000")).status,
       401,
     );
   assert.equal((await verify(code)).status, 401);

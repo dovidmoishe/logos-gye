@@ -145,8 +145,9 @@ export function AccountWorkspace({ section }: { section: Section }) {
                 : "Weekly accountability"}
             </h2>
             <p>
-              Choose who can see your weekly summary and review exactly what you
-              share.
+              {section === "partners"
+                ? "Invite someone to receive your report, or accept an invitation to receive theirs."
+                : "Connect your iPhone, choose a partner, and review your weekly reports here."}
             </p>
             {section === "overview" && (
               <Link className="hero-link" href="/partners">
@@ -222,7 +223,7 @@ export function AccountWorkspace({ section }: { section: Section }) {
               </>
             ) : sentTo ? (
               <>
-                <p>Enter the code sent to {sentTo}.</p>
+                <p>Enter the 6-digit code sent to {sentTo}.</p>
                 <label>
                   Verification code
                   <input
@@ -231,8 +232,8 @@ export function AccountWorkspace({ section }: { section: Section }) {
                     type="text"
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    pattern="[0-9]{8}"
-                    maxLength={8}
+                    pattern="[0-9]{6}"
+                    maxLength={6}
                     value={code}
                     onChange={(e) =>
                       setCode(e.target.value.replace(/[^0-9]/g, ""))
@@ -254,7 +255,7 @@ export function AccountWorkspace({ section }: { section: Section }) {
             )}
             <button
               className="primary"
-              disabled={busy || Boolean(sentTo && code.length !== 8)}
+              disabled={busy || Boolean(sentTo && code.length !== 6)}
             >
               {legacy ? "Sign in" : sentTo ? "Verify code" : "Send code"}
             </button>
@@ -325,7 +326,7 @@ export function AccountWorkspace({ section }: { section: Section }) {
             <Smartphone size={21} />
             <div>
               <strong>Your devices</strong>
-              <small>{account.devices.length} enrolled</small>
+              <small>{account.devices.some((device) => device.state === "paired") ? `${account.devices.filter((device) => device.state === "paired").length} connected` : "Sign in to Logos on your iPhone to connect it."}</small>
             </div>
             <Link href="/devices" className="textlink">
               Manage devices →
