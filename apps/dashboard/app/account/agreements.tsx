@@ -33,8 +33,24 @@ type WeeklyReport = {
   status: "awaiting_first_week" | "available" | "unavailable";
   weekStart: number;
   weekEnd: number;
+  observations?: { coverage: "unknown" | "gaps" | "sampled_each_hour"; groupedRequests: number | null };
   groupedRequests: number | null;
 };
+function weeklySummary(report: WeeklyReport) {
+  const observed = report.observations;
+  if (observed) {
+    if (observed.coverage === "unknown")
+      return "No DNS activity was recorded. Coverage is unknown for this week.";
+    const coverage = observed.coverage === "gaps"
+      ? "Some hours had no DNS observations."
+      : "DNS activity was sampled every hour.";
+    return `Grouped blocked requests observed: ${observed.groupedRequests}. ${coverage} Activity between observations is unknown.`;
+  }
+  if (report.status === "awaiting_first_week") return "This is the first full week covered by your agreement.";
+  if (report.status === "unavailable") return "No report data is available for this week.";
+  return "Grouped blocked requests: " + report.groupedRequests;
+}
+
 function WeekResult({
   report,
   activity,
@@ -65,13 +81,7 @@ function WeekResult({
       <strong>
         {date(report.weekStart)} – {date(report.weekEnd - 1)} · UTC
       </strong>
-      <p>
-        {report.status === "awaiting_first_week"
-          ? "This is the first full week covered by your agreement."
-          : report.status === "unavailable"
-            ? "No report data is available for this week."
-            : "Grouped blocked requests: " + report.groupedRequests}
-      </p>
+      <p>{weeklySummary(report)}</p>
     </div>
   );
 }
@@ -249,7 +259,7 @@ export function AccountAgreements({ username }: { username: string }) {
             </label>
             <small>
               {row.ownerAlerts && row.partnerAlerts
-                ? "Both agreed. Check-in emails are on."
+                ? "Both agreed. The partner can receive at most one check-in email per hour. Additional blocks still count."
                 : "When both agree, share this week’s observed count and email the partner after a filter block. Up to one email per hour."}
             </small>
           </div>

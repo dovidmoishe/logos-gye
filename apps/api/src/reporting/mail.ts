@@ -7,6 +7,7 @@ import {
 import { join } from "node:path";
 import { access } from "node:fs/promises";
 import { alertCooldown } from "./live";
+import { publishHostedWeek } from "./hosted-week";
 import { importWeek } from "./gateway";
 import { partnerEmailTransport, partnerMailContent } from "./partner-email";
 import { Database } from "../db/connection";
@@ -76,11 +77,14 @@ export class PartnerReportWorker
         "delete from partner_mail j using account_agreements a where a.id=j.agreement_id and ((j.kind='invitation' and (a.status<>'Pending' or a.expires_at <= $1)) or (j.kind='weekly' and (a.status<>'Connected' or j.period < $2)) or (j.kind='check-in' and j.period <= $3))",
         [now, monday(now) - week, now - alertCooldown],
       );
-      await this.database.pool.query(
-        "delete from agreement_live_blocks where occurred_at < $1",
-        [monday(now)],
-      );
-      this.nextCleanup = now + 3600000;
+      await publishHostedWeek(this.database, now);
+      const start = monday(now);
+      if (now - start >= 60000) {
+        await this.database.pool.query("delete from agreement_live_blocks where occurred_at < $1", [start]);
+        await this.database.pool.query("delete from agreement_resolver_hours where hour_start < $1", [start]);
+      }
+      this.nextCleanup = Math.min(now + 3600000, start + week + 60000);
+      if (now - start < 60000) this.nextCleanup = start + 60000;
     }
     if (process.env.PARTNER_EXPORT_DIR && now >= this.nextImport) {
       this.nextImport = now + 60000;

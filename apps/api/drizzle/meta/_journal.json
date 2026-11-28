@@ -64,6 +64,13 @@
       "when": 1795876048207,
       "tag": "0008_email_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795903915027,
+      "tag": "0009_hosted_weekly_summaries",
+      "breakpoints": true
     }
   ]
 }

@@ -17,7 +17,7 @@ type DayProof = {
 type Manifest = Source & { weekStart: string; days: DayProof[] };
 
 // Only an operator with database access can bind a Gateway registration. The
-// database timestamp prevents a new binding from importing an earlier week.
+// server timestamps use the same clock as agreement acceptance and live ingestion.
 export async function bindSource(
   database: Database,
   agreement: string,
@@ -43,7 +43,7 @@ export async function bindSource(
       throw new Error("Registration already belongs to another device.");
     const result = await tx.execute(sql`
       insert into agreement_reporting_sources(agreement_id,device_id,registered_at,gateway_account,registration,adult_policy)
-      select a.id,d.id,(extract(epoch from clock_timestamp())*1000)::bigint,${source.account},${source.registration},${source.policy}
+      select a.id,d.id,${Date.now()},${source.account},${source.registration},${source.policy}
       from account_agreements a join devices d on d.owner=a.owner
       where a.id=${agreement} and a.status='Connected' and a.scope=${reportScope}
         and d.id=${device} and (d.credential_digest is not null or d.installation_id is not null)

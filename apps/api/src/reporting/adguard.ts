@@ -33,10 +33,10 @@ export function deviceResolver(id: string) {
   );
 }
 
-async function saveAdultBlock(
+async function recordObservation(
   db: Database,
   device: string,
-  domain: string,
+  blockedDomain: string | null,
   time: number,
   secret: string,
 ) {
@@ -51,17 +51,24 @@ async function saveAdultBlock(
        order by a.id for update of a,d
        on conflict (agreement_id) do update set gateway_account=excluded.gateway_account,
          registration=excluded.registration,adult_policy=excluded.adult_policy,registered_at=excluded.registered_at
-       where agreement_reporting_sources.device_id=excluded.device_id and agreement_reporting_sources.gateway_account <> 'adguard' `,
-      [device, time, reportScope],
+       where agreement_reporting_sources.device_id=excluded.device_id and agreement_reporting_sources.gateway_account <> 'adguard' and $4 `,
+      [device, time, reportScope, blockedDomain !== null],
     );
-    await recordBlock(
+    await client.query(
+      `insert into agreement_resolver_hours(agreement_id,hour_start)
+       select agreement_id,$2 from agreement_reporting_sources
+       where device_id=$1 and gateway_account='adguard' and registered_at <= $3
+       on conflict do nothing`,
+      [device, Math.floor(time / 3600000) * 3600000, time],
+    );
+    if (blockedDomain) await recordBlock(
       client,
       {
         account: "adguard",
         registration: device,
         policy: "adult",
         time,
-        domain,
+        domain: blockedDomain,
       },
       Date.now(),
       secret,
@@ -117,8 +124,14 @@ export function adguardResolver(db: Database) {
       const time = Date.now();
       try {
         const registered = await db.pool.query(
-          "select 1 from devices where id=$1 and installation_id is not null",
-          [device],
+          `select exists (
+             select 1 from account_agreements a
+             left join agreement_reporting_sources s on s.agreement_id=a.id
+             where a.owner=d.owner and a.status='Connected' and a.scope=$2 and a.accepted_at <= $3
+               and (s.agreement_id is null or (s.device_id=d.id and s.gateway_account='adguard'))
+               and not exists (select 1 from agreement_resolver_hours h where h.agreement_id=a.id and h.hour_start=$4)
+           ) as needs_hour from devices d where d.id=$1 and d.installation_id is not null`,
+          [device, reportScope, time, Math.floor(time / 3600000) * 3600000],
         );
         if (!registered.rowCount) return void res.sendStatus(403);
         const reply = await fetch(new URL("/dns-query", settings.upstream), {
@@ -161,35 +174,35 @@ export function adguardResolver(db: Database) {
         }
         // DNS protection must still respond if reporting or classification is unavailable.
         res.type("application/dns-message").send(bytes);
-        if (
-          domain === diagnostic ||
-          !answer.answers?.some(
-            (a) =>
-              (a.type === "A" && a.data === "0.0.0.0") ||
-              (a.type === "AAAA" && a.data === "::"),
+        const responseCode = bytes.readUInt16BE(2) & 0x0f;
+        if (responseCode !== 0 && responseCode !== 3) return;
+        let blockedDomain: string | null = null;
+        if (domain !== diagnostic && answer.answers?.some(
+          (a) => (a.type === "A" && a.data === "0.0.0.0") || (a.type === "AAAA" && a.data === "::"),
+        )) {
+          const check = new URL(
+            "/control/filtering/check_host",
+            settings.upstream,
+          );
+          check.searchParams.set("name", domain);
+          check.searchParams.set("qtype", question.type);
+          const result = await fetch(check, {
+            signal: AbortSignal.timeout(3000),
+            redirect: "error",
+          });
+          if (!result.ok) throw Error();
+          const rule = (await result.json()) as {
+            reason?: string;
+            rules?: { filter_list_id: number }[];
+          };
+          if (
+            rule.reason === "FilteredBlackList" &&
+            rule.rules?.some((r) => r.filter_list_id === adultList)
           )
-        )
-          return;
-        const check = new URL(
-          "/control/filtering/check_host",
-          settings.upstream,
-        );
-        check.searchParams.set("name", domain);
-        check.searchParams.set("qtype", question.type);
-        const result = await fetch(check, {
-          signal: AbortSignal.timeout(3000),
-          redirect: "error",
-        });
-        if (!result.ok) throw Error();
-        const rule = (await result.json()) as {
-          reason?: string;
-          rules?: { filter_list_id: number }[];
-        };
-        if (
-          rule.reason === "FilteredBlackList" &&
-          rule.rules?.some((r) => r.filter_list_id === adultList)
-        )
-          await saveAdultBlock(db, device, domain, time, settings.secret);
+            blockedDomain = domain;
+        }
+        if (blockedDomain || registered.rows[0].needs_hour)
+          await recordObservation(db, device, blockedDomain, time, settings.secret);
       } catch {
         if (!res.headersSent) res.sendStatus(502);
         else console.warn("AdGuard block reporting unavailable.");

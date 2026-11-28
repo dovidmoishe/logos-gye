@@ -8,7 +8,8 @@ const { Database } = require("../dist/db/connection");
 const { AccountService } = require("../dist/accounts");
 const { Agreements } = require("../dist/agreements");
 const { deviceResolver } = require("../dist/reporting/adguard");
-const { reportScope } = require("../dist/reporting/week");
+const { publishHostedWeek } = require("../dist/reporting/hosted-week");
+const { monday, week, reportScope } = require("../dist/reporting/week");
 
 test("device DNS returns real wire answers and only adult-list blocks enter the partner report", async (t) => {
   const fixture = "nudity.testcategory.com";
@@ -160,6 +161,39 @@ test("device DNS returns real wire answers and only adult-list blocks enter the 
     );
     assert.equal(jobs.rows[0].n, 1);
   }
+  const end = monday(Date.now()), start = end - week;
+  const query = (sql, args = []) => db.pool.query(sql, [agreement.id, ...args]);
+  assert.equal((await query("select count(*)::int n from agreement_resolver_hours where agreement_id=$1")).rows[0].n, 1);
+  await query("update account_agreements set accepted_at=$2 where id=$1", [start]);
+  await query("update agreement_reporting_sources set registered_at=$2 where agreement_id=$1", [start]);
+  await query("insert into agreement_resolver_hours values ($1,$2)", [start]);
+  await query(`insert into agreement_live_blocks values ($1,'domain',$2),($1,'domain',$3),($1,'domain',$4),($1,'domain',$5)`,
+    [start, start + 1000, start + 600000, end]);
+  await publishHostedWeek(db, end);
+  const reports = () => query("select grouped_requests,observed_hours from agreement_weekly_reports where agreement_id=$1");
+  assert.equal((await reports()).rowCount, 0);
+  await Promise.all([publishHostedWeek(db, end + 60000), publishHostedWeek(db, end + 60000)]);
+  assert.deepEqual((await reports()).rows, [{ grouped_requests: 2, observed_hours: 1 }]);
+  const published = await agreements.weeklyReport(partner, agreement.id);
+  assert.equal(published.groupedRequests, null);
+  assert.deepEqual(published.observations, { groupedRequests: 2, coverage: "gaps" });
+  assert.equal((await query("select 1 from partner_mail where agreement_id=$1 and kind='weekly'")).rowCount, 1);
+  const client = await db.pool.connect();
+  try {
+    await client.query("begin");
+    for (const table of ["agreement_weekly_reports", "partner_mail", "agreement_resolver_hours", "agreement_live_blocks"]) {
+      await client.query(`delete from ${table} where agreement_id=$1`, [agreement.id]);
+    }
+    await publishHostedWeek({ pool: client }, end + 60000);
+    const empty = await client.query("select grouped_requests,observed_hours from agreement_weekly_reports where agreement_id=$1", [agreement.id]);
+    assert.deepEqual(empty.rows, [{ grouped_requests: 0, observed_hours: 0 }]);
+  } finally {
+    await client.query("rollback");
+    client.release();
+  }
+  await agreements.respond(owner, agreement.id, "revoke");
+  assert.equal((await reports()).rowCount, 0);
+  assert.equal((await query("select 1 from agreement_resolver_hours where agreement_id=$1")).rowCount, 0);
   await service.remove(owner.id, device.id);
   assert.equal((await send(adult)).status, 403);
 });

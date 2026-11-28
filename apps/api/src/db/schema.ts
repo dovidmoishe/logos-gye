@@ -110,6 +110,7 @@ export const weeklyReports = pgTable(
       .notNull()
       .references(() => agreements.id, { onDelete: "cascade" }),
     weekStart: bigint("week_start", { mode: "number" }).notNull(),
+    observedHours: integer("observed_hours"),
     groupedRequests: integer("grouped_requests").notNull(),
   },
   (r) => [
@@ -127,6 +128,12 @@ export const reportingSources = pgTable("agreement_reporting_sources", {
   registration: text("registration").notNull(),
   adultPolicy: text("adult_policy").notNull(),
 });
+
+// Store one marker per agreement and UTC hour, without query names or URLs.
+export const resolverHours = pgTable("agreement_resolver_hours", {
+  agreementId: text("agreement_id").notNull().references(() => reportingSources.agreementId, { onDelete: "cascade" }),
+  hourStart: bigint("hour_start", { mode: "number" }).notNull(),
+}, (r) => [primaryKey({ columns: [r.agreementId, r.hourStart] })]);
 
 export const partnerMail = pgTable(
   "partner_mail",

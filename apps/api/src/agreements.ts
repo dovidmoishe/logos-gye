@@ -227,6 +227,7 @@ export class Agreements {
       .select({
         acceptedAt: agreements.acceptedAt,
         count: weeklyReports.groupedRequests,
+        hours: weeklyReports.observedHours,
       })
       .from(agreements)
       .leftJoin(
@@ -255,6 +256,16 @@ export class Agreements {
         weekStart: firstWeek,
         weekEnd: firstWeek + week,
         groupedRequests: null,
+      };
+    }
+    if (row.hours != null) {
+      // Older clients understand "unavailable" and never present observations as a complete total.
+      return {
+        status: "unavailable", weekStart, weekEnd: currentMonday, groupedRequests: null,
+        observations: {
+          coverage: row.hours === 168 ? "sampled_each_hour" : row.hours || row.count ? "gaps" : "unknown",
+          groupedRequests: row.hours || row.count ? row.count : null,
+        },
       };
     }
     return {

@@ -185,7 +185,7 @@ struct PartnerInformation: View {
                                     Toggle("Check-in emails", isOn: Binding(get: { approved }, set: { enabled in
                                         Task { _ = await update { try await account.setAlerts(for: row, enabled: enabled) } }
                                     }))
-                                    Text(approved && otherApproved ? "Both agreed. A filter block can prompt one email per hour." : "When both agree, share this week’s observed count and email the partner after a filter block.").font(.footnote)
+                                    Text(approved && otherApproved ? "Both agreed. The partner can receive at most one check-in email per hour. Additional blocks still count." : "When both agree, share this week’s observed count and send the partner at most one check-in email per hour.").font(.footnote)
                                 }
                                 NavigationLink("View weekly report") { PartnerWeekView(agreement: row) }
                             }
@@ -290,6 +290,8 @@ struct PartnerActivity: Decodable {
     }
 }
 struct PartnerWeek: Decodable {
+    struct Observations: Decodable { let coverage: String; let groupedRequests: Int? }
+    let observations: Observations?
     enum Status: String, Decodable { case available, unavailable, awaitingFirstWeek = "awaiting_first_week" }
     let status: Status
     let weekStart: Double
@@ -322,7 +324,17 @@ private struct PartnerWeekView: View {
                             .accessibilityLabel("Grouped blocked requests")
                             .accessibilityValue(String(count))
                             .accessibilityIdentifier("weeklyRequestCount") }
-                    case .unavailable: Text("No report data is available for this week.")
+                    case .unavailable:
+                        if let observed = report.observations {
+                            if observed.coverage == "unknown" {
+                                Text("No DNS activity was recorded. Coverage is unknown for this week.")
+                            } else if let count = observed.groupedRequests {
+                                LabeledContent("Grouped blocked requests observed", value: String(count))
+                                Text(observed.coverage == "gaps" ? "Some hours had no DNS observations. Activity between observations is unknown." : "DNS activity was sampled every hour. Activity between observations is unknown.")
+                            }
+                        } else {
+                            Text("No report data is available for this week.")
+                        }
                     case .awaitingFirstWeek: Text("This is the first full week covered by your agreement.")
                     }
                 }
