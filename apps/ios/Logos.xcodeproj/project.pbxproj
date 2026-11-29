@@ -24,6 +24,7 @@
 		D2A1501CA30447E290D63003 /* LiveReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A1501CA30447E290D63004 /* LiveReader.swift */; };
 		E19B2BEF35405F59A6A6A033 /* ResolverProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = F32EB02244935879AD672A72 /* ResolverProbe.swift */; };
 		E6709E0EB34CE8DDDF1C5CBB /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E09BF5F01CD3F3A8EB3CC62C /* Foundation.framework */; };
+		A710D56AC58A40E58B401025 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7C0C1836201047A5AA93CB17 /* PrivacyInfo.xcprivacy */; };
 		EAD5C1B98D3F14CE2FA9726B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2B6247D1B2B000DC6E8BCC97 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -64,6 +65,7 @@
 		16D36E874566AAFE23A61FF6 /* FFL.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = FFL.txt; sourceTree = "<group>"; };
 		186ACD969741CAD04E5C226B /* Mark.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = Mark.png; path = ../Pilot/Assets.xcassets/BrandMark.imageset/Mark.png; sourceTree = "<group>"; };
 		2A3226F93FCF5679BEADE94C /* PilotApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PilotApp.swift; sourceTree = "<group>"; };
+		7C0C1836201047A5AA93CB17 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		2B6247D1B2B000DC6E8BCC97 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2F1333D58EF25622E71F241D /* ShieldConfigurationExtension.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShieldConfigurationExtension.swift; sourceTree = "<group>"; };
 		305784DE51F49BD2B65D6C49 /* LogosShield.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LogosShield.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -125,6 +127,7 @@
 				C8A1501CA30447E290D63002 /* ScriptureReader.swift */,
 				D2A1501CA30447E290D63002 /* ReaderClient.swift */,
 				D2A1501CA30447E290D63004 /* LiveReader.swift */,
+				7C0C1836201047A5AA93CB17 /* PrivacyInfo.xcprivacy */,
 				2B6247D1B2B000DC6E8BCC97 /* Assets.xcassets */,
 				94E571CFAB4D2774884F40D0 /* Fonts */,
 				055446FF760C5E281BF5FF6D /* DashboardConnection.swift */,
@@ -292,6 +295,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A710D56AC58A40E58B401025 /* PrivacyInfo.xcprivacy in Resources */,
 				EAD5C1B98D3F14CE2FA9726B /* Assets.xcassets in Resources */,
 				256FF4D5E8CBEF9B4DA112F3 /* Urbanist-SemiBold.ttf in Resources */,
 				B61113EB72DDDFD154B0F683 /* OFL.txt in Resources */,

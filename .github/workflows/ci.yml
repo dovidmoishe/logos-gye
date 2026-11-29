@@ -29,6 +29,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: xcodebuild -project apps/ios/Logos.xcodeproj -scheme Logos -destination 'generic/platform=iOS Simulator' build
+      - name: Check iPhone release packaging
+        run: |
+          xcodebuild -project apps/ios/Logos.xcodeproj -scheme Logos -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Logos.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+          apps/ios/scripts/check-release-archive.sh "$RUNNER_TEMP/Logos.xcarchive"
       - run: swiftc apps/ios/Pilot/ResolverProbe.swift apps/ios/Validation/main.swift -o /tmp/check && /tmp/check
   android:
     runs-on: ubuntu-latest

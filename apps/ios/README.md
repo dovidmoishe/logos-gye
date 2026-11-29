@@ -1,6 +1,8 @@
 # Logos for iPhone
 
-Open Logos.xcodeproj and run the Logos scheme. The deployment target is iOS 17. The simulator offers resolver diagnostics. Installation and removal use Apple's DNS Settings capability on an iPhone. Protection uses Cloudflare for Families, a shared public resolver with adult and malware filtering. Optional device accounts support manual safe-check sync. Local partner emails go to Mailpit. Weekly activity requires a separately enrolled Gateway reporting source and a complete week of coverage.
+See the [mobile release checklist](../../docs/mobile-release.md) for the TestFlight and public-release steps.
+
+Open Logos.xcodeproj and run the Logos scheme. The deployment target is iOS 17. The simulator offers resolver diagnostics. Installation and removal use Apple's DNS Settings capability on an iPhone. Protection uses Cloudflare for Families, a shared public resolver with adult and malware filtering. Optional device accounts support manual safe-check sync. Local partner emails go to Mailpit. Hosted Logos DNS publishes weekly observations automatically for eligible agreements.
 
 ## Using the pilot
 
@@ -8,7 +10,7 @@ On first launch, the three introduction screens cover Logos, encouragement style
 
 **Home** shows the check-in streak and the last seven days. Tap **Check in** to save a feeling on this phone or delete the latest check-in and its day. The reader menu offers six offline verses from Psalm 23 in the Authorized King James Version (1769 edition), drawn from the Logos KJV corpus. Swipe vertically or use **Next verse**, then tap **Read chapter** for context. Home offers **Continue reading** after the reader opens the sample. The reading position is stored on this phone.
 
-Open **Read** for live Scripture. If you previously chose the offline sample, tap **Explore KJV** to switch back. Guests can read a verse in context. Sign in from the reader menu with your Logos email and a one-time code for topic selection, a personalized feed, likes and saved verses. The Home shortcut resumes the active account’s last verse. The device stores the Supabase session in Keychain.
+Open **Read** for live Scripture. If you previously chose the offline sample, tap **Explore KJV** to switch back. Guests can read a verse in context. Sign in from the reader menu with your Logos email and a one-time code for topic selection, a personalized feed, likes and saved verses. The Home shortcut resumes the active account’s last verse. The device stores its Logos session in Keychain.
 
 For a physical Debug build, run `infra/dev-reader-mac.sh` from the repository root, then build the Logos scheme. This starts Nest on port 3443, creates a local development certificate and writes the Mac hostname and certificate fingerprint into the Debug configuration. Keep the Mac and phone on the same Wi-Fi and allow local network access when prompted. For a release build, set LOGOS_READER_API to the deployed HTTPS API origin. A simulator can use a local API on port 3001.
 
@@ -22,7 +24,7 @@ Run Product → Test in Xcode to exercise onboarding, check-in persistence and d
 
 Run `infra/supabase/local/start.sh` from the repository root on your Mac with Docker running (OrbStack works). Build and run the **Logos** scheme in Debug. On an iPhone, join the same Wi-Fi as the Mac and allow local network access. For a new account, finish the introduction and tap **Send code**. From Home, you can also open **Read → Reader options → Sign in to Logos**.
 
-Use a test address such as `reader@example.test`. Open [Mailpit on your Mac](http://127.0.0.1:54324), find the message for that address, and enter its numeric code in Logos. This signs you into the local reader with a real Supabase session. Mailpit captures the email on the Mac. Local accounts and reading data persist in a dedicated Docker volume. The inbox is available only on the Mac.
+Use a test address such as `reader@example.test`. Open [Mailpit on your Mac](http://127.0.0.1:54324), find the message for that address, and enter its numeric code in Logos. This signs you into the local reader with a local Logos session. Mailpit captures the email on the Mac. Local accounts and reading data persist in a dedicated Docker volume. The inbox is available only on the Mac.
 
 To switch Debug builds back to hosted auth, run `infra/supabase/local/start.sh stop` and rebuild. The Release configuration always uses hosted auth.
 

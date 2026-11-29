@@ -80,6 +80,7 @@ class ReaderActivity : Activity() {
         if (account.owner != ownerAtRender) reader.reset()
         ownerAtRender = account.owner
         if (page == Page.READ && next != Page.READ) reader.leave()
+        val previousPage = page
         page = next
         revision++
         pending = false
@@ -90,9 +91,11 @@ class ReaderActivity : Activity() {
         val scroller = ScrollView(this).apply { isFillViewport = true }
         content = column().apply { setPadding(dp(24), dp(12), dp(24), dp(16)) }
         scroller.addView(content)
-        root.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
+        val stage = FrameLayout(this)
+        stage.addView(scroller)
+        root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
         footer = column().apply { setPadding(dp(16), 0, dp(16), dp(8)) }
-        root.addView(footer)
+        if (!GlassNavigation.contains(next)) root.addView(footer)
         feedback = TextView(this).apply { setTextColor(accent); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         setContentView(root)
         when (page) {
@@ -113,20 +116,17 @@ class ReaderActivity : Activity() {
             Page.REPORT -> partners.report()
         }
         content.addView(feedback, if (content.childCount > 0) 1 else 0)
-        if (next in listOf(Page.HOME, Page.READ, Page.PROTECTION)) {
-            val divider = View(this).apply { setBackgroundColor(if (dark) color("#38363A") else color("#E5E0E7")) }
-            footer.addView(divider, -1, dp(1))
-            val nav = row(footer)
-            for ((destination, label) in listOf(Page.HOME to "Home", Page.READ to "Read", Page.PROTECTION to "Protection")) {
-                button(label, nav) { if (page != destination) show(destination) }.apply {
-                    val resource = when (destination) { Page.HOME -> R.drawable.tab_home; Page.READ -> R.drawable.tab_book; else -> R.drawable.tab_shield }
-                    val tint = if (destination == next) accent else if (dark) color("#B9B5BD") else color("#68636B")
-                    val icon = requireNotNull(getDrawable(resource)).mutate().apply { setTint(tint) }
-                    setCompoundDrawablesWithIntrinsicBounds(null, icon, null, null)
-                    setTextColor(tint)
-                    textSize = 13f
-                    setBackgroundColor(canvas)
-                    isSelected = destination == next
+        if (GlassNavigation.contains(next)) {
+            val margin = dp(12)
+            val navigation = GlassNavigation(this, next, previousPage, content, scroller)
+            stage.addView(navigation, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply {
+                setMargins(dp(16), 0, dp(16), margin)
+            })
+            // Let content pass under the glass and still scroll its last control fully into reach.
+            navigation.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+                val clearance = bottom - top + margin + dp(16)
+                if (content.paddingBottom != clearance) {
+                    content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, clearance)
                 }
             }
         }
