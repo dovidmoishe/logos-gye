@@ -37,6 +37,10 @@
   height: 34px;
   border-radius: 9px;
 }
+.workspace-brand-row .header-tools,
+.live-shell .mobile-demo {
+  display: none;
+}
 .live-shell nav {
   margin-top: 39px;
 }
@@ -419,7 +423,25 @@
     backdrop-filter: blur(15px);
     -webkit-backdrop-filter: blur(15px);
   }
+  .workspace-brand-row,
+  .workspace-brand-row .header-tools,
+  .live-shell .mobile-demo {
+    display: flex;
+    align-items: center;
+  }
+  .workspace-brand-row {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .live-shell .mobile-demo {
+    min-height: 44px;
+    gap: 5px;
+    padding-inline: 6px;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
   .live-shell .brand {
+    min-height: 44px;
     font-size: 21px;
     padding-left: 4px;
   }
@@ -428,25 +450,55 @@
     height: 27px;
   }
   .live-shell nav {
-    margin-top: 7px;
+    margin-top: 2px;
     gap: 2px;
   }
   .live-shell nav a {
-    font-size: 0.77rem;
-    padding: 7px 2px;
+    font-size: 0.8rem;
+    padding: 6px 2px;
+    min-height: 44px;
   }
-  .live-shell header {
-    position: static;
-    width: calc(100% - 32px);
-    padding: 4px 6px 4px 12px;
-    min-height: 40px;
-    margin-top: 12px;
+  .live-shell header,
+  .live-shell aside[data-signed-in="false"] nav {
+    display: none;
   }
-  .live-shell .identity {
-    max-width: clamp(44px, 17vw, 130px);
+  #workspace-account {
+    position: fixed;
+    inset: 58px 12px auto auto;
+    margin: 0;
+    width: min(250px, calc(100vw - 24px));
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    color: var(--ink);
+    background: var(--paper);
+    box-shadow: 0 8px 24px -10px #30253340;
   }
-  .live-shell .workspace-crumb {
-    gap: 5px;
+  #workspace-account p {
+    padding: 6px 6px 10px;
+    border-bottom: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  #workspace-account :is(a, button) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    width: 100%;
+    padding-inline: 6px;
+    color: var(--ink);
+    font-size: 0.9rem;
+  }
+  .live-shell .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .live-shell .directory-tools .primary,
+  .live-shell .workspace-signin .textlink {
+    min-height: 44px;
+  }
+  .live-shell .workspace-signin p {
+    overflow-wrap: anywhere;
   }
   .live-shell .content {
     padding-top: 26px;
@@ -476,6 +528,7 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
+    flex: 1;
   }
   .live-shell .account-stat > svg {
     display: none;

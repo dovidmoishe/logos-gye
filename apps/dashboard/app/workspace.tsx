@@ -135,7 +135,7 @@ export default function Dashboard({ section }: { section: Section }) {
       </aside>
       <main>
         <header>
-          <div className="flex items-center gap-3">
+          <div className="demo-crumb flex items-center gap-3">
             Workspace <ChevronRight size={13} />
             <b>{current.name}</b>
           </div>

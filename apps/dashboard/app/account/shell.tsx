@@ -6,6 +6,7 @@ import {
   ChevronRight,
   LayoutGrid,
   UsersRound,
+  UserRound,
   Smartphone,
   Fingerprint,
   Sun,
@@ -69,13 +70,51 @@ export function WorkspaceShell({
     document.documentElement.dataset.appearance = theme;
     setDark(!dark);
   }
+  const themeButton = (
+    <button
+      className="icon-button"
+      onClick={switchTheme}
+      aria-label={dark ? "Use light appearance" : "Use dark appearance"}
+    >
+      {dark ? <Sun size={18} /> : <Moon size={18} />}
+    </button>
+  );
+  const demoLink = (
+    <Link className="mobile-demo" href="/demo" aria-label="Explore demo">
+      <BookOpen size={17} /> Demo
+    </Link>
+  );
   return (
     <div className="shell live-shell">
-      <aside>
-        <Link href="/dashboard" className="brand">
-          <img src="/brand/logos.png" alt="" width="38" height="38" />
-          Logos
-        </Link>
+      <aside data-signed-in={Boolean(username)}>
+        <div className="workspace-brand-row">
+          <Link href="/dashboard" className="brand">
+            <img src="/brand/logos.png" alt="" width="38" height="38" />
+            Logos
+          </Link>
+          <div className="header-tools">
+            {!username && demoLink}
+            {themeButton}
+            {username && (
+              <>
+                <button
+                  className="icon-button"
+                  popoverTarget="workspace-account"
+                  aria-label="Account"
+                >
+                  <UserRound size={18} />
+                </button>
+                <div popover="auto" id="workspace-account">
+                  <p>{username}</p>
+                  {demoLink}
+                  <button onClick={logout} disabled={busy}>
+                    <LogOut size={17} /> Sign out
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
         <nav aria-label="Workspace">
           {links.map(({ key, href, title, Icon }) => (
             <Link
@@ -103,13 +142,7 @@ export function WorkspaceShell({
             <b>{links.find((l) => l.key === section)?.title}</b>
           </span>
           <div className="header-tools">
-            <button
-              className="icon-button"
-              onClick={switchTheme}
-              aria-label={dark ? "Use light appearance" : "Use dark appearance"}
-            >
-              {dark ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
+            {themeButton}
             {username && (
               <>
                 <span className="identity" title={username}>

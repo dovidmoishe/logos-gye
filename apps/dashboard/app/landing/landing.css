@@ -155,7 +155,8 @@
   background: #ffffff4d;
   box-shadow: inset 0 1px 0 #ffffffbd;
 }
-.protectionLink svg {
+.mobileNavMenu,
+.tourShortTitle {
   display: none;
 }
 .landingNav :is(.navSections, .navActions) > a:hover {
@@ -738,50 +739,116 @@
     border-radius: 16px;
   }
 }
-@media (max-width: 500px) {
-  .landingNav .insideWord {
+@media (max-width: 600px) {
+  .landingNav nav {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+  }
+  .landingNav .landingMark,
+  .landingNav .navJoin,
+  .landingFoot a,
+  .landing .entry button {
+    min-height: 44px;
+  }
+  .landingNav .navSections,
+  .landingNav .workspaceLink {
     display: none;
   }
-  .landingNav .navJoin svg {
+  .landingNav .navActions {
+    gap: 4px;
+  }
+  .landingNav .navActions .navJoin {
+    padding-inline: 13px;
+  }
+  .mobileNavMenu {
+    display: block;
+  }
+  .mobileNavMenu summary {
+    list-style: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 9px;
+  }
+  .mobileNavMenu summary::-webkit-details-marker {
     display: none;
   }
-}
-@media (max-width: 450px) {
-  .landingNav :is(.navSections, .navActions) > a {
-    padding-inline: 6px;
+  .mobileNavMenu[open] summary {
+    background: #eae4ed;
   }
-  .landingNav .landingMark {
-    font-size: 0;
-    gap: 0;
+  .mobileNavLinks {
+    position: absolute;
+    inset: calc(100% + 6px) 0 auto;
+    display: grid;
+    padding: 6px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    box-shadow: 0 8px 20px -10px #392e4340;
+  }
+  .mobileNavLinks a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .verseControls button {
+    width: 44px;
+    height: 44px;
+  }
+  .tourFeatures {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 4px;
+    align-items: stretch;
+  }
+  .tourFeature {
+    display: contents;
+  }
+  .tourFeature button {
+    grid-row: 1;
+    justify-content: center;
+    gap: 5px;
+    min-height: 44px;
+    padding: 6px 2px;
+    border-bottom: 2px solid var(--line);
+    font-size: 0.95rem;
+  }
+  .tourFeature button[aria-pressed="true"] {
+    border-color: var(--grape);
+    color: #594664;
+  }
+  .tourFeature button > svg:first-child {
+    width: 16px;
+  }
+  .tourFeature button > svg:last-child,
+  .tourTitle {
+    display: none;
+  }
+  .tourShortTitle {
+    display: inline;
+  }
+  .tourFeature p {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin: 0;
+    min-height: 3lh;
+    max-width: none;
+  }
+  .tourStage,
+  .protectionPreview {
+    height: auto;
+    padding: 22px;
+  }
+  .tourStage .tourScreen,
+  .protectionPreview img {
+    width: min(80%, 228px);
   }
 }
 @media (max-width: 360px) {
-  .landingNav .protectionLink {
-    display: inline-grid;
-    place-items: center;
-    min-height: 34px;
-  }
-  .protectionLink svg {
-    display: block;
-  }
-  .protectionLink span {
-    display: none;
-  }
-  .landingNav nav {
-    font-size: 0.77rem;
-    gap: 2px;
-  }
-  .landingNav :is(.navSections, .navActions) > a {
-    padding-inline: 7px;
-  }
-  .landingNav {
-    gap: 5px;
-    padding-inline: 7px;
-  }
-  .landingNav .landingMark {
-    gap: 4px;
-  }
-
   .landing .entry button {
     padding: 9px 10px;
   }

@@ -6,6 +6,7 @@ import { BookOpen, Leaf, UsersRound, Plus, Minus } from "lucide-react";
 const features = [
   {
     title: "Read Scripture",
+    shortTitle: "Scripture",
     body: "Stay with a single verse, open its chapter, or save it for another day.",
     image: "scripture",
     alt: "The Logos reader open to Psalm 23",
@@ -13,6 +14,7 @@ const features = [
   },
   {
     title: "Take a pause",
+    shortTitle: "Pause",
     body: "Take a breath and check in with how you feel. Your check-in stays on your phone.",
     image: "check-in",
     alt: "A breathing prompt and private check-in on the Logos Check in screen",
@@ -20,6 +22,7 @@ const features = [
   },
   {
     title: "Invite a partner",
+    shortTitle: "Partners",
     body: "Choose someone you trust. With your permission, they can receive a weekly protection summary.",
     image: "weekly-report",
     alt: "An example weekly protection report showing the counts a partner can receive",
@@ -43,7 +46,7 @@ export function ProductTour() {
           role="group"
           aria-label="Choose an app preview"
         >
-          {features.map(({ title, body, icon: Icon }, index) => (
+          {features.map(({ title, shortTitle, body, icon: Icon }, index) => (
             <div className="tourFeature" key={title}>
               <button
                 type="button"
@@ -52,7 +55,8 @@ export function ProductTour() {
                 onClick={() => setSelected(index)}
               >
                 <Icon size={20} strokeWidth={1.6} aria-hidden="true" />
-                {title}
+                <span className="tourTitle">{title}</span>
+                <span className="tourShortTitle">{shortTitle}</span>
                 {selected === index ? (
                   <Minus size={16} aria-hidden="true" />
                 ) : (

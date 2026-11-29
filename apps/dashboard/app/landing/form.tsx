@@ -41,7 +41,7 @@ export function WaitlistForm() {
           id="waitlist-email"
           name="email"
           type="email"
-          placeholder="you@example.com"
+          placeholder="Email address"
           required
           autoComplete="email"
           maxLength={254}
