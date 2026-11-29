@@ -1,0 +1,111 @@
+package app.withlogos.reader
+
+import android.content.Intent
+import android.net.Uri
+import android.text.InputType
+import android.widget.CheckBox
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+import java.time.ZoneOffset
+
+internal class Partners(private val ui: ReaderActivity) {
+    private val account get() = ui.account
+    private val scope = "weekly-blocked-counts-v1"
+    private val base = "account/agreements"
+    private var selected = ""
+    fun open(): Unit = with(ui) {
+        title("Accountability")
+        label("Share weekly grouped counts of blocked adult-category requests after both people agree.")
+        if (account.email == null) button("Sign in to manage partners", primary = true) { signIn(Page.PARTNERS) }
+        else {
+            button("Add partner", primary = true) { show(Page.INVITE) }
+            button("Refresh agreements") { show(page) }
+            load({ (account.request(base) as JSONArray).objects() }) { rows ->
+                if (rows.isEmpty()) label("No partners yet.")
+                rows.forEach { display(it, rows) }
+            }
+        }
+        button("Preview weekly report") {
+            android.app.AlertDialog.Builder(this).setTitle("Sample weekly report").setMessage("2 grouped blocked requests. This sample assumes full coverage. Background traffic can generate requests. A request does not establish an intentional visit.")
+                .setPositiveButton("Done", null).show()
+        }
+        button("Open dashboard") { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$origin/partners"))) }
+    }
+    fun invite(): Unit = with(ui) {
+        title("Invite a partner")
+        val recipient = input("Partner email or pilot username", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        val consent = CheckBox(this).apply { text = "Share weekly counts from my phone"; setTextColor(ink) }
+        content.addView(consent)
+        recipient.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { consent.isChecked = false }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        label("Your partner can see totals after accepting. Either person can end sharing.")
+        button("Create invitation", primary = true) {
+            val who = recipient.text.toString().trim()
+            if (!consent.isChecked || who.isBlank()) { notice("Enter a recipient and agree to share weekly counts."); return@button }
+            change(base, fields("username" to who, "scope" to scope), "POST")
+        }
+    }
+    private fun change(path: String, body: JSONObject, method: String = "PATCH") {
+        ui.load({ account.request(path, body, method) }) { ui.show(Page.PARTNERS) }
+    }
+    private fun display(item: JSONObject, rows: List<JSONObject>): Unit = with(ui) {
+        val panel = box()
+        val path = "$base/" + item.getString("id")
+        val owner = item.getString("owner")
+        val recipient = item.getString("recipient")
+        val outgoing = owner.equals(account.email, true)
+        val status = item.getString("status")
+        label(if (outgoing) recipient else owner, 20, panel)
+        label((if (outgoing) "Your report" else "Their report") + " · $status", 15, panel)
+        fun respond(action: String) = change(path, fields("action" to action, "scope" to scope))
+        if (status == "Pending") {
+            label("Expires " + day(item.getLong("expiresAt")), 14, panel)
+            if (!outgoing) {
+                button("Accept weekly scope", panel) { respond("accept") }
+                button("Decline", panel) { respond("decline") }
+            } else button("Cancel invitation", panel) { respond("revoke") }
+        } else if (status == "Connected") {
+            val reverse = rows.find { it.optString("owner") == recipient && it.optString("recipient") == owner && it.optString("status") in listOf("Pending", "Connected") }
+            if (reverse != null) label(if (reverse.optString("status") == "Connected") "Sharing both ways" else "Return invitation pending", 15, panel)
+            else if (!outgoing && item.optBoolean("canShareBack")) button("Share my report too", panel) {
+                confirm("Share your weekly report?", "Invite $owner to see weekly counts from your phone.", "Send invitation") {
+                    change("$path/share-back", fields("scope" to scope), "POST")
+                }
+            }
+            if ("@" in recipient) {
+                val enabled = item.optBoolean(if (outgoing) "ownerAlerts" else "partnerAlerts")
+                label("When both agree, your partner can receive at most one check-in email per hour.", 14, panel)
+                button("Check-in emails · " + if (enabled) "On" else "Off", panel) { change("$path/alerts", fields("enabled" to !enabled)) }
+            }
+            button("View weekly report", panel) { selected = path; show(Page.REPORT) }
+            button("Revoke access", panel) { confirm("End sharing?", "This ends this agreement and removes its stored totals.", "Revoke") { respond("revoke") } }
+        }
+    }
+    private fun day(time: Long) = Instant.ofEpochMilli(time).atZone(ZoneOffset.UTC).toLocalDate()
+    fun report(): Unit = with(ui) {
+        title("Weekly report", "Refresh") { show(Page.REPORT) }
+        load({ (account.request("$selected/report") as JSONObject) to (account.request("$selected/activity") as JSONObject) }) { (week, activity) ->
+            when (activity.optString("status")) {
+                "observed" -> {
+                    val count = activity.getInt("groupedRequests")
+                    label("This week so far · $count grouped " + if (count == 1) "request" else "requests", 20)
+                }
+                "awaiting_source" -> label("Activity reporting is waiting for a connected phone.")
+                "off" -> Unit
+                else -> label("Waiting for the first reported block.")
+            }
+            label("${day(week.getLong("weekStart"))} – ${day(week.getLong("weekEnd") - 1)} · UTC", 16)
+            val obs = week.optJSONObject("observations")
+            when (week.getString("status")) {
+                "available" -> label("Grouped blocked requests · " + week.getInt("groupedRequests"), 21)
+                "awaiting_first_week" -> label("Your first full reporting week is still in progress.")
+                else -> if (obs == null || obs.isNull("groupedRequests")) label("No count available. Coverage is unknown.")
+                    else label("Grouped requests observed · " + obs.getInt("groupedRequests") + "\nActivity between observations is unknown.")
+            }
+        }
+    }
+}

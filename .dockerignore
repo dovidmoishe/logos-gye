@@ -4,6 +4,7 @@
 **/.next
 **/dist
 apps/ios
+apps/android
 **/.env
 **/.env.*
 **/*.pem

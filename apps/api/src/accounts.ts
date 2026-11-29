@@ -164,6 +164,7 @@ export class AccountService {
     installation: unknown,
     create: unknown,
     previous: unknown,
+    platform?: unknown,
   ) {
     if (
       typeof installation !== "string" ||
@@ -186,7 +187,7 @@ export class AccountService {
         .from(devices)
         .where(match);
       if (existing) return existing;
-      if (!create) throw new NotFoundException("This iPhone was disconnected.");
+      if (!create) throw new NotFoundException("This device was disconnected.");
       if (typeof previous === "string" && previous.length === 43) {
         const [legacy] = await tx
           .update(devices)
@@ -206,7 +207,7 @@ export class AccountService {
         .values({
           id: randomUUID(),
           owner,
-          name: "iPhone",
+          name: platform === "android" ? "Android" : "iPhone",
           installationId: installation,
           pairingExpiresAt: Date.now(),
         })
@@ -233,7 +234,7 @@ export class AccountService {
         and(eq(devices.owner, owner), eq(devices.installationId, installation)),
       )
       .returning({ checkedAt: devices.checkedAt });
-    if (!saved) throw new NotFoundException("This iPhone was disconnected.");
+    if (!saved) throw new NotFoundException("This device was disconnected.");
     return saved;
   }
   async enroll(owner: string, name: unknown) {
@@ -338,6 +339,7 @@ export class AccountController {
       body.installation,
       body.create,
       body.previous,
+      body.platform,
     );
     return { ...device, resolverURL: deviceResolver(device.id) };
   }

@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Logos</string>
+    <string name="shield_name">Logos app pause</string>
+    <string name="shield_description">Show a pause screen for apps you select in Logos. App selections stay on this phone.</string>
+    <string name="pause_title">Take a breath.</string>
+    <string name="pause_detail">You set this boundary for yourself.</string>
+    <string name="pause_close">Close</string>
+</resources>

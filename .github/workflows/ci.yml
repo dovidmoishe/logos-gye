@@ -30,3 +30,15 @@ jobs:
       - uses: actions/checkout@v4
       - run: xcodebuild -project apps/ios/Logos.xcodeproj -scheme Logos -destination 'generic/platform=iOS Simulator' build
       - run: swiftc apps/ios/Pilot/ResolverProbe.swift apps/ios/Validation/main.swift -o /tmp/check && /tmp/check
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: ./gradlew assembleDebug testDebugUnitTest lintDebug

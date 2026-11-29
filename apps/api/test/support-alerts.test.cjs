@@ -52,8 +52,10 @@ test("automatic device ownership, mutual support alerts and grouped live counts"
     installation,
     true,
     credential,
+    "android",
   );
   assert.notEqual(otherPhone.id, old.id);
+  assert.equal((await service.inventory(partner.id))[0].name, "Android");
   await service.remove(partner.id, otherPhone.id);
   await assert.rejects(
     service.connectInstallation(partner.id, installation, false, null),

@@ -1,0 +1,32 @@
+# Logos for Android
+
+Open this directory as a project in Android Studio. Use JDK 17, Android SDK Platform 35 and an emulator or phone running Android 8 or later. The first build downloads the same Satoshi font used by the iOS app and checks its SHA-256 digest.
+
+```sh
+./gradlew assembleDebug testDebugUnitTest lintDebug
+./gradlew installDebug
+```
+
+The regular pilot uses `app.withlogos.mobile` and the production Logos API. Android Studio's Run action opens the three-step introduction on a fresh install. Settings → View introduction replays it. After onboarding, sign in by email code or continue as a guest.
+
+| Area | Android behavior |
+| --- | --- |
+| Home | Voluntary check-ins, streak, trailing week, resume reading, appearance, encouragement style and a Sunday evening reminder. Feelings and dates stay on the phone. |
+| Read | Guest discoveries, personalized feed, reading topics, chapter view, likes, saved verses, sharing and offline Psalm 23. Android Keystore protects the session. |
+| Protection | Approve a DNS-only VPN to use Cloudflare for Families or the account-linked Logos resolver. Run the safe connection check from this screen. Only the account resolver can contribute to partner reports. |
+| Shield | Select installed apps or Android app categories and enable Logos app pause in Accessibility settings. The service receives window-state changes for the selected packages and cannot read screen contents. Selected domains and their subdomains can also be blocked locally while the DNS filter is active. |
+| Accountability | Connect the phone automatically on sign-in, invite or respond to partners, choose check-in emails, share back, view agreed reports and revoke access. Guest pairing passes support an existing dashboard device. |
+
+Android reserves the VPN slot for one service. Logos routes the system’s UDP DNS queries to a virtual nameserver and forwards them over HTTPS. The pilot handles A and AAAA lookups. TCP-only DNS clients need separate compatibility testing. Other IP traffic uses its existing route. A browser using a separate resolver can bypass device DNS. The custom pause screen applies to selected apps. Blocked HTTPS websites show the browser’s error screen. Background limits can delay the Sunday notification.
+
+## Test against a local API
+
+Start the Logos API on the Mac at `127.0.0.1:3901` with a development database and test mail transport. Then run:
+
+```sh
+adb reverse tcp:3901 tcp:3901
+./gradlew -PlocalApi=true installDebug
+adb shell am start -n app.withlogos.mobile.local/app.withlogos.reader.ReaderActivity
+```
+
+The local debug variant has a separate application ID and account storage. The release build always uses the hosted HTTPS API. To exercise account-linked DNS, configure the API to issue a device resolver URL with a certificate the phone trusts.
