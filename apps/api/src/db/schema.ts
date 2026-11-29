@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  timestamp,
   index,
   integer,
   primaryKey,
@@ -174,4 +175,9 @@ export const loginChallenges = pgTable("login_challenges", {
   windowStart: bigint("window_start", { mode: "number" }).notNull(),
   sends: integer("sends").notNull(),
   attempts: integer("attempts").notNull(),
+});
+
+export const waitlist = pgTable("waitlist", {
+  email: text("email").primaryKey(),
+  joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
 });

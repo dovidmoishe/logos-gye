@@ -1,6 +1,56 @@
 import XCTest
 
 final class PilotUITests: XCTestCase {
+    func testCaptureMobileDesignReference() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO", "-reader.live", "NO", "-readingVerse", "1", "-faithMode", "NO", "-darkAppearance", "NO", "-lastCheckIn", "0", "-checkInDays", "", "-lastDNSCheck", ""]
+        app.launch()
+        func capture(_ name: String) {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "reference-" + name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        capture("home")
+        app.buttons["Check in"].tap()
+        XCTAssertTrue(app.buttons["Save check-in"].waitForExistence(timeout: 5))
+        capture("check")
+        app.buttons["Done"].tap()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.buttons["View introduction"].waitForExistence(timeout: 5))
+        capture("settings")
+        app.buttons["Done"].tap()
+        app.tabBars.buttons["Read"].tap()
+        capture("read")
+        app.buttons["Read chapter"].firstMatch.tap()
+        capture("chapter")
+        app.tabBars.buttons["Protection"].tap()
+        capture("protection")
+        app.buttons["Accountability partner"].tap()
+        capture("partners")
+        app.buttons["Preview weekly report"].tap()
+        capture("preview")
+        app.terminate()
+        app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO", "-reader.live", "NO", "-readingVerse", "1", "-darkAppearance", "YES", "-lastCheckIn", "0", "-checkInDays", ""]
+        app.launch()
+        capture("dark-home")
+        app.tabBars.buttons["Read"].tap()
+        capture("dark-read")
+        app.terminate()
+        app.launchArguments = ["-homeIntroductionComplete", "NO", "-introAccountPending", "NO", "-darkAppearance", "NO", "-faithMode", "NO"]
+        app.launch()
+        capture("intro1")
+        app.buttons["Continue"].tap()
+        capture("intro2")
+        app.buttons["Continue"].tap()
+        capture("intro3")
+        app.terminate()
+        app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "YES", "-darkAppearance", "NO"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Send code"].waitForExistence(timeout: 5))
+        capture("email")
+    }
+
     func testShieldControlInProtection() {
         let app = XCUIApplication()
         app.launchArguments = ["-homeIntroductionComplete", "YES"]

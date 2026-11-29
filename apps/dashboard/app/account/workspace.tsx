@@ -150,7 +150,7 @@ export function AccountWorkspace({ section }: { section: Section }) {
                 : "Connect your iPhone, choose a partner, and review your weekly reports here."}
             </p>
             {section === "overview" && (
-              <Link className="hero-link" href="/partners">
+              <Link className="hero-link" href="/dashboard/partners">
                 Open partners <ArrowUpRight size={15} />
               </Link>
             )}
@@ -315,7 +315,7 @@ export function AccountWorkspace({ section }: { section: Section }) {
               You can cancel an invitation or end an agreement at any time. Your
               partner can decline or disconnect.
             </p>
-            <Link className="textlink" href="/partners">
+            <Link className="textlink" href="/dashboard/partners">
               Manage agreements →
             </Link>
           </section>
@@ -328,7 +328,7 @@ export function AccountWorkspace({ section }: { section: Section }) {
               <strong>Your devices</strong>
               <small>{account.devices.some((device) => device.state === "paired") ? `${account.devices.filter((device) => device.state === "paired").length} connected` : "Sign in to Logos on your iPhone to connect it."}</small>
             </div>
-            <Link href="/devices" className="textlink">
+            <Link href="/dashboard/devices" className="textlink">
               Manage devices →
             </Link>
           </section>

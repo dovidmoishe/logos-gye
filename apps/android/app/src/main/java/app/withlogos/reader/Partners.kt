@@ -15,22 +15,42 @@ internal class Partners(private val ui: ReaderActivity) {
     private val base = "account/agreements"
     private var selected = ""
     fun open(): Unit = with(ui) {
-        title("Accountability")
-        label("Share weekly grouped counts of blocked adult-category requests after both people agree.")
-        if (account.email == null) button("Sign in to manage partners", primary = true) { signIn(Page.PARTNERS) }
+        content.setPadding(dp(17), dp(30), dp(17), dp(16))
+        title("Accountability partner")
+        sectionLabel("Partner agreements").setPadding(dp(22), 0, 0, dp(2))
+        val agreements = box()
+        label("Share weekly grouped counts of blocked adult-category requests after both people agree.", 17, agreements).apply { textSize = 18f; setPadding(0, dp(4), 0, dp(14)) }
+        divider(agreements)
+        if (account.email == null) listAction("Sign in to manage partners", agreements) { signIn(Page.PARTNERS) }
         else {
-            button("Add partner", primary = true) { show(Page.INVITE) }
-            button("Refresh agreements") { show(page) }
+            button("Add partner", agreements) { show(Page.INVITE) }
+            button("Refresh agreements", agreements) { show(page) }
             load({ (account.request(base) as JSONArray).objects() }) { rows ->
                 if (rows.isEmpty()) label("No partners yet.")
                 rows.forEach { display(it, rows) }
             }
         }
-        button("Preview weekly report") {
-            android.app.AlertDialog.Builder(this).setTitle("Sample weekly report").setMessage("2 grouped blocked requests. This sample assumes full coverage. Background traffic can generate requests. A request does not establish an intentional visit.")
-                .setPositiveButton("Done", null).show()
+        listAction("Preview weekly report") { show(Page.PREVIEW) }.apply {
+            (layoutParams as android.widget.LinearLayout.LayoutParams).topMargin = dp(12)
+            setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0)
         }
-        button("Open dashboard") { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$origin/partners"))) }
+        label("Email invitations and report notices lead to Partners. Counts are visible after sign-in.", 17).apply { textSize = 18f; setPadding(dp(20), dp(8), dp(12), dp(14)) }
+        listAction("Open dashboard") { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$origin/dashboard/partners"))) }
+    }
+    fun preview(): Unit = with(ui) {
+        content.setPadding(dp(17), dp(30), dp(17), dp(16))
+        val bar = row()
+        backButton(bar) { show(Page.PARTNERS) }
+        label("Report preview", 35).setPadding(0, dp(3), 0, dp(6))
+        sectionLabel("Sample · Nov 16–22")
+        val sample = box()
+        val count = row(sample)
+        label("Grouped blocked requests", 17, count).apply { textSize = 18.2f }.layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
+        label("2", 17, count)
+        divider(sample)
+        label("This example assumes coverage for the full week.", 17, sample).apply { textSize = 18.2f; breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE; setPadding(0, dp(24), dp(4), dp(6)) }
+        sectionLabel("About these numbers")
+        label("Background traffic can generate requests. A request does not establish an intentional visit. This sample excludes domain names and coverage gaps.", 17, box()).apply { textSize = 18.2f; breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE }
     }
     fun invite(): Unit = with(ui) {
         title("Invite a partner")

@@ -1,6 +1,6 @@
 # Logos production
 
-Caddy terminates HTTPS on withlogos.app, redirects the apex to app.withlogos.app, and forwards the dashboard and same-origin API. The DNS hostname exposes the device-authenticated DNS-over-HTTPS path. Only Caddy publishes container ports. The API issues email-code sessions and still verifies Supabase tokens from earlier builds. The iOS Release configuration targets the public API. Local Debug configuration can still use the Mac.
+Caddy serves the public waitlist at / and the account workspace at /dashboard on withlogos.app and app.withlogos.app. Both hosts forward same-origin API requests to Nest. The DNS hostname exposes the device-authenticated DNS-over-HTTPS path. Only Caddy publishes container ports. The API issues email-code sessions and still verifies Supabase tokens from earlier builds. The iOS Release configuration targets the public API. Local Debug configuration can still use the Mac.
 
 ## Release
 

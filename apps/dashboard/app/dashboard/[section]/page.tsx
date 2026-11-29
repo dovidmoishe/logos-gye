@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { AccountWorkspace } from "../account/workspace";
+import { AccountWorkspace } from "../../account/workspace";
 export default async function Page({
   params,
 }: {

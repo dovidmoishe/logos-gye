@@ -28,20 +28,26 @@ internal class Protection(private val ui: ReaderActivity) {
         }
     }
     fun open(): Unit = with(ui) {
+        content.setPadding(dp(17), dp(12), dp(17), dp(16))
         title("Protection")
+        val statusCard = box()
+        (statusCard.layoutParams as android.widget.LinearLayout.LayoutParams).apply { topMargin = dp(10); bottomMargin = dp(30) }
+        statusCard.setPadding(dp(20), dp(26), dp(20), dp(13))
+        val brand = row(statusCard)
+        brand.gravity = android.view.Gravity.CENTER_VERTICAL
+        brand.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.logos) }, dp(36), dp(36))
+        val words = column().apply { setPadding(dp(16), 0, 0, 0) }
+        brand.addView(words)
+        label("Logos", 14, words).setPadding(0, 0, 0, dp(2))
         val panel = box()
         val mode = prefs.getString("dnsMode", "")
         val active = DnsTunnel.running
-        label(if (active) "Filter active" else "Filter off", 26, panel)
+        label(if (active) "Filter active" else "Filter off", 28, words)
         label(if (active && mode == "account") "Logos DNS · eligible blocks can count under a partner agreement."
-            else "Cloudflare for Families filters adult and malware domains. Its blocks stay out of partner reports.", 16, panel)
-        if (!active || mode != "family") button("Use family filter", panel) { prepare("family") }
-        if (account.email != null) {
-            if (!active || mode != "account") button("Use Logos DNS", panel) { prepare("account") }
-            button("Reconnect this phone") { load({ account.connect(true) }) { notice("Phone connected to your account.") } }
-        } else button("Sign in for account protection") { signIn(Page.PROTECTION) }
-        if (active) button("Remove filter") { confirm("Remove DNS protection?", "Android will resume its previous DNS settings.", "Remove") { stop(); refreshSoon() } }
-        button("Run safe connection check", primary = true) {
+            else if (active) "Cloudflare for Families filters adult and malware domains. Its blocks stay out of partner reports."
+            else "Run a safe DNS check to see whether this connection blocks the test domain.", 17, panel).apply { textSize = 18.2f }
+        divider(panel)
+        listAction("Run safe DNS check", panel) {
             load({
                 val result = test()
                 var message = result.second
@@ -52,10 +58,37 @@ internal class Protection(private val ui: ReaderActivity) {
                 message
             }) { prefs.edit().putString("lastCheck", it).apply(); show(page) }
         }
-        prefs.getString("lastCheck", null)?.let { label(it, 15) }
-        button("App and website shield") { show(Page.SHIELD) }
-        button("Accountability partner") { show(Page.PARTNERS) }
-        if (account.email == null) button("Dashboard pairing pass") { show(Page.PAIR) }
+        sectionLabel("App and website shield")
+        listAction("Choose apps and websites") { show(Page.SHIELD) }
+        label("Selected apps and websites open a Logos pause screen. DNS filtering runs separately.", 17, tint = if (dark) color("#C2BDC5") else color("#777279")).apply { textSize = 18f; setPadding(dp(20), dp(8), dp(14), 0) }
+        prefs.getString("lastCheck", null)?.let { result ->
+            sectionLabel("Last connection check")
+            label(result, 17, box())
+        }
+        sectionLabel("Accountability")
+        val sharing = box().apply { setPadding(dp(21), 0, dp(21), 0) }
+        if (account.email == null) {
+            listAction("Dashboard connection", sharing) { show(Page.PAIR) }.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0)
+            divider(sharing)
+        }
+        listAction("Accountability partner", sharing) { show(Page.PARTNERS) }.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0)
+        sectionLabel("DNS settings")
+        val controls = box()
+        val shortcut = label("›", 24, brand, accent)
+        shortcut.gravity = android.view.Gravity.END
+        shortcut.layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
+        statusCard.contentDescription = (if (active) "Filter active" else "Filter off") + ", open DNS settings"
+        statusCard.isFocusable = true
+        statusCard.setOnClickListener {
+            controls.requestRectangleOnScreen(android.graphics.Rect(0, 0, controls.width, controls.height), false)
+            controls.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
+        }
+        if (!active || mode != "family") listAction("Use family filter", controls) { prepare("family") }
+        if (account.email != null) {
+            if (!active || mode != "account") listAction("Use Logos DNS", controls) { prepare("account") }
+            listAction("Reconnect this phone", controls) { load({ account.connect(true) }) { notice("Phone connected to your account.") } }
+        } else listAction("Sign in for account protection", controls) { signIn(Page.PROTECTION) }
+        if (active) listAction("Remove filter", controls) { confirm("Remove DNS protection?", "Android will resume its previous DNS settings.", "Remove") { stop(); refreshSoon() } }
         label("A browser’s own secure DNS or another VPN can affect coverage.", 14)
     }
     private fun prepare(mode: String) = with(ui) {

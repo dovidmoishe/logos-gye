@@ -51,7 +51,7 @@ struct ProtectionView: View {
                 }.listRowBackground(PilotTheme.card)
                 Section {
                     #if targetEnvironment(simulator)
-                    Text("You can test this simulator’s connection. Install Logos on an iPhone to enable filtering.")
+                    Text("Run a safe DNS check to see whether this connection blocks the test domain.")
                     checkButton
                     #else
                     if !known {
@@ -103,6 +103,9 @@ struct ProtectionView: View {
                 }
                 Section {
                     DisclosureGroup("Coverage and troubleshooting") {
+                        #if targetEnvironment(simulator)
+                        Text("You can test this simulator’s connection. Install Logos on an iPhone to enable filtering.")
+                        #endif
                         Text("Run the check again after switching between Wi-Fi and cellular. Cached DNS answers can linger. A VPN, Private Relay or an app’s own resolver may affect coverage.")
                         Text("Safari may show a connection error for a blocked HTTPS site. Open Check in on Home for encouragement.")
                         Text("To restore your previous resolver, select Automatic in DNS settings.")

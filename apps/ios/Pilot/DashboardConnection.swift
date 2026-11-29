@@ -255,7 +255,7 @@ struct PartnerInformation: View {
             } footer: { Text("Email invitations and report notices lead to Partners. Counts are visible after sign-in.") }
         }
         .screenTitle("Accountability partner")
-        .onAppear { dashboard = (try? DeviceKeychain.load())?.origin.appendingPathComponent("partners") }
+        .onAppear { dashboard = (try? DeviceKeychain.load())?.origin.appendingPathComponent("dashboard").appendingPathComponent("partners") }
         .task(id: account.owner) {
             rows = []; loaded = false; adding = false; consent = false; recipient = ""; message = nil
             await refresh()

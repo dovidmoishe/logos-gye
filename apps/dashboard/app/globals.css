@@ -138,12 +138,12 @@ aside {
   border-radius: 11px;
   display: block;
 }
-nav {
+:where(.shell) nav {
   display: grid;
   gap: 5px;
   margin-top: 46px;
 }
-nav a,
+:where(.shell) nav a,
 .sidebar-foot a {
   display: flex;
   align-items: center;
@@ -153,12 +153,12 @@ nav a,
   color: var(--muted);
   font-size: 15px;
 }
-nav a:hover,
+:where(.shell) nav a:hover,
 .icon-button:hover,
 .sidebar-foot a:hover {
   background: var(--paper);
 }
-nav a[aria-current] {
+:where(.shell) nav a[aria-current] {
   background: var(--soft);
   color: var(--accent);
   font-weight: 600;
@@ -188,7 +188,7 @@ nav a[aria-current] {
   align-items: center;
   gap: 12px;
 }
-header {
+:where(.shell) header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -199,11 +199,11 @@ header {
   font-size: 13px;
   color: var(--muted);
 }
-header span > span {
+:where(.shell) header span > span {
   margin: 0 7px;
   color: var(--line);
 }
-header b {
+:where(.shell) header b {
   color: var(--ink);
 }
 .identity {
@@ -621,26 +621,26 @@ dialog button.secondary + button {
     height: 30px;
     border-radius: 9px;
   }
-  nav {
+  :where(.shell) nav {
     display: flex;
     margin-top: 12px;
     gap: 2px;
   }
-  nav a {
+  :where(.shell) nav a {
     flex: 1;
     justify-content: center;
     gap: 5px;
     padding: 9px 2px;
     font-size: 12px;
   }
-  nav svg {
+  :where(.shell) nav svg {
     width: 15px;
   }
   .profile,
   .sidebar-foot {
     display: none;
   }
-  header {
+  :where(.shell) header {
     min-height: 44px;
     padding: 5px 18px;
   }

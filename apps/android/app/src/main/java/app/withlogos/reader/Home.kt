@@ -17,15 +17,49 @@ internal fun ReaderActivity.intro() {
     val details = listOf("Block adult sites. Take a daily pause.", "What kind of encouragement would you like?",
         "Your selected DNS provider receives requests to filter domains. Check-ins stay on this phone. Partner reports require your agreement.")
     val bar = row()
-    if (step > 0) button("Back", bar) { step--; show(page) }
-    else bar.addView(ImageView(this).apply { setImageResource(R.drawable.logos) }, dp(42), dp(42))
+    bar.gravity = Gravity.CENTER_VERTICAL
+    bar.minimumHeight = dp(62)
+    content.setPadding(dp(30), dp(42), dp(29), dp(16))
+    footer.setPadding(dp(24), 0, dp(24), dp(58))
+    if (step > 0) button("←", bar) { step--; show(page) }.apply {
+        contentDescription = "Back"; background = null; layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+    }
+    else bar.addView(ImageView(this).apply { setImageResource(R.drawable.logos) }, dp(36), dp(36))
     label("Step ${step + 1} of 3", 15, bar).apply { gravity = Gravity.END; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-    label(headings[step], 38).setPadding(0, dp(52), 0, dp(10))
-    label(details[step], 18)
+    label(headings[step], 38).setPadding(0, dp(40), 0, dp(21))
+    label(details[step], 17, tint = secondary).apply {
+        textSize = 18.2f
+        setLineSpacing(dp(4).toFloat(), 1f)
+        breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE
+        setPadding(0, 0, dp(4), dp(if (step == 0) 4 else 19))
+    }
     when (step) {
-        0 -> content.addView(ImageView(this).apply { setImageResource(R.drawable.journal); scaleType = ImageView.ScaleType.FIT_CENTER }, -1, dp(250))
-        1 -> stylePicker()
-        2 -> { label("You can remove the filter anytime.", 15); label("For adults setting up their own phone.", 14, footer) }
+        0 -> content.addView(ImageView(this).apply { setImageResource(R.drawable.journal); scaleType = ImageView.ScaleType.FIT_CENTER }, -1, dp(276))
+        1 -> {
+            val line = row()
+            if (resources.configuration.fontScale >= 1.5f) line.orientation = LinearLayout.VERTICAL
+            for ((faith, name) in listOf(false to "Neutral encouragement", true to "Christian encouragement")) {
+                val selected = prefs.getBoolean("faith", false) == faith
+                val tile = column().apply {
+                    background = shape(card, 20).apply { setStroke(dp(1), if (selected) accent else color(if (dark) "#49434E" else "#E1DAE3")) }
+                    setPadding(dp(14), dp(16), dp(14), dp(14))
+                    contentDescription = name; isSelected = selected; isFocusable = true
+                    setOnClickListener { prefs.edit().putBoolean("faith", faith).apply(); show(page) }
+                }
+                val params = if (line.orientation == LinearLayout.HORIZONTAL) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-1, -2)
+                params.setMargins(dp(if (faith) 6 else 0), 0, dp(if (faith) 0 else 6), dp(8)); line.addView(tile, params)
+                val icons = row(tile)
+                label(if (faith) "☼" else "❧", 22, icons, android.graphics.Color.WHITE).apply {
+                    setPadding(0,0,0,0); gravity = Gravity.CENTER; background = shape(if (faith) accent else android.graphics.Color.BLACK, 24)
+                    layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+                }
+                label(if (selected) "●" else "○", 20, icons, accent).apply {
+                    gravity = Gravity.END or Gravity.CENTER_VERTICAL; layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+                }
+                label(name, 19, tile).setPadding(0, dp(21), 0, 0)
+            }
+        }
+        2 -> { label("You can remove the filter anytime.", 15); label("For adults setting up their own phone.", 14, footer, secondary).apply { gravity = Gravity.CENTER } }
     }
     button(if (step == 2) "Finish introduction" else "Continue", footer, true) {
         if (step < 2) { step++; show(page) }
@@ -35,13 +69,18 @@ internal fun ReaderActivity.intro() {
             step = 0
             if (first) signIn(Page.HOME) else show(Page.HOME)
         }
-    }
+    }.apply { background = shape(if (dark) ink else android.graphics.Color.BLACK, 36); minHeight = dp(58); textSize = 18f }
 }
+private val ReaderActivity.secondary get() = color(if (dark) "#C2BDC5" else "#69666A")
 private fun ReaderActivity.stylePicker() {
-    val line = row()
+    val line = row(box())
+    line.background = shape(if (dark) color("#3B383D") else color("#EEEDF0"), 18)
     for ((faith, name) in listOf(false to "Neutral", true to "Christian")) {
-        button(name, line, prefs.getBoolean("faith", false) == faith) {
-            prefs.edit().putBoolean("faith", faith).apply(); show(page)
+        val selected = prefs.getBoolean("faith", false) == faith
+        button(name, line) { prefs.edit().putBoolean("faith", faith).apply(); show(page) }.apply {
+            background = if (selected) shape(card, 16) else null
+            minHeight = dp(36); minimumHeight = dp(36); setPadding(0, 0, 0, 0); setTextColor(ink); textSize = 14f
+            isSelected = selected
         }
     }
 }
@@ -52,50 +91,105 @@ internal fun streak(days: Set<String>, today: LocalDate): Int {
     return count
 }
 internal fun ReaderActivity.home() {
-    title("Home", "Settings") { show(Page.SETTINGS) }
-    val panel = box().apply { background = shape(if (dark) color("#2E2834") else color("#EFEAF2"), 24) }
+    title("Home", "⚙") { show(Page.SETTINGS) }
+    val panel = box().apply {
+        background = shape(if (dark) color("#2B292F") else color("#ECE9EB"), 24)
+        setPadding(dp(22), dp(20), dp(22), dp(18))
+        minimumHeight = dp(282)
+        (layoutParams as LinearLayout.LayoutParams).apply { topMargin = -dp(4); bottomMargin = dp(18) }
+    }
     val days = prefs.getStringSet("days", emptySet()).orEmpty()
     val now = LocalDate.now()
     val run = streak(days, now)
-    label("Check-in streak", 20, panel)
-    label("$run " + if (run == 1) "day" else "days", 50, panel)
+    label("☼  Check-in streak", 19, panel).setPadding(0, 0, 0, dp(4))
+    val metric = label("", 64, panel)
+    metric.setPadding(0, dp(4), 0, dp(11))
+    val count = run.toString()
+    metric.text = android.text.SpannableString("$count " + if (run == 1) "day" else "days").apply {
+        setSpan(android.text.style.RelativeSizeSpan(0.28f), count.length, length, 0)
+        setSpan(android.text.style.ForegroundColorSpan(if (dark) color("#C5C0C8") else color("#746F77")), count.length, length, 0)
+    }
+    panel.addView(android.view.View(this).apply { setBackgroundColor(if (dark) color("#4B4650") else color("#D6D1D7")) },
+        LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(5); bottomMargin = dp(12) })
     val week = (6 downTo 0).map { now.minusDays(it.toLong()) }
     val line = row(panel)
     week.forEach { day ->
         val checked = day.toString() in days
-        label(day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()) + if (checked) "\n●" else "\n○", 16, line, accent).apply {
-            gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        val slot = column().apply {
+            gravity = Gravity.CENTER
             contentDescription = "$day, " + if (checked) "checked in" else "no check-in"
         }
+        line.addView(slot, LinearLayout.LayoutParams(0, -2, 1f))
+        label(day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), 14, slot).apply {
+            gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(6))
+        }
+        slot.addView(android.view.View(this).apply {
+            background = shape(if (checked) accent else android.graphics.Color.TRANSPARENT, 24).apply {
+                setStroke(dp(1), if (checked) accent else secondary)
+            }
+        }, dp(17), dp(17))
     }
-    label("${week.count { it.toString() in days }} of the last 7 days", 14, panel)
-    button("Check in", primary = true) { show(Page.CHECK) }.apply { background = shape(accent, 16) }
-    reader.resumeReference()?.let { button("Continue reading · $it") { show(Page.READ) } }
+    label("${week.count { it.toString() in days }} of the last 7 days", 15, panel).setPadding(0, dp(21), 0, 0)
+    button("Check in", primary = true) { show(Page.CHECK) }.apply { background = shape(accent, 40); minHeight = dp(68); typeface = bodyFont; textSize = 18f
+        stateListAnimator = null
+        text = "＋  Check in"; contentDescription = "Check in"
+    }
+    reader.resumeReference()?.let { button("Continue reading · $it") { show(Page.READ) }.apply {
+        text = android.text.SpannableString("Continue reading\n$it").apply {
+            setSpan(android.text.style.RelativeSizeSpan(.86f), 17, length, 0)
+            setSpan(android.text.style.ForegroundColorSpan(secondary), 17, length, 0)
+        }
+        setCompoundDrawablesWithIntrinsicBounds(R.drawable.tab_book, 0, 0, 0)
+        compoundDrawablePadding = dp(10)
+        contentDescription = "Continue reading · $it"
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        textSize = 18.5f; setLineSpacing(dp(7).toFloat(), 1f)
+        minHeight = dp(84); setPadding(dp(17), 0, dp(12), 0); setTextColor(ink)
+        (layoutParams as LinearLayout.LayoutParams).topMargin = dp(18)
+    } }
 }
 internal fun ReaderActivity.checkIn() {
     title("Check in", "Done") { show(Page.HOME) }
+    sectionLabel("Encouragement").setPadding(dp(22), 0, 0, dp(8))
     stylePicker()
     val faith = prefs.getBoolean("faith", false)
-    val panel = box()
-    label(if (faith) "A moment for prayer" else "Take one breath", 24, panel)
+    val panel = box().apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12) }
+    label(if (faith) "☼" else "❧", 21, panel, accent)
+    label(if (faith) "A moment for prayer" else "Take one breath", 28, panel)
     label(if (faith) "Take a quiet breath. Ask God for the strength to choose your next step."
-        else "Let your shoulders drop. Take a slow breath and choose one small thing you want to do next.", 17, panel)
-    label("How are you feeling?", 19)
-    val choices = RadioGroup(this)
-    content.addView(choices)
-    listOf("Steady", "Having a hard moment", "Ready to refocus").forEach { name ->
-        choices.addView(RadioButton(this).apply { text = name; setTextColor(ink) })
+        else "Let your shoulders drop. Take a slow breath and choose one small thing you want to do next.", 17, panel).apply { textSize = 18.2f; setPadding(0, dp(8), 0, dp(10)) }
+    sectionLabel("Voluntary check-in")
+    val feelings = listOf("Steady", "Having a hard moment", "Ready to refocus")
+    val group = box().apply { setPadding(dp(21), dp(4), dp(21), dp(5)) }
+    var feeling = ""
+    lateinit var save: Button
+    val feelingRow = row(group)
+    feelingRow.gravity = Gravity.CENTER_VERTICAL
+    label("How are you feeling?", 17, feelingRow).apply {
+        textSize = 18.2f
+        layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
     }
-    val save = button("Save check-in", primary = true) {
-        val selected = choices.findViewById<RadioButton>(choices.checkedRadioButtonId) ?: return@button
+    val picker = button("Choose a feeling", feelingRow) {}.apply { typeface = bodyFont; textSize = 18f; setPadding(0, 0, 0, 0) }
+    picker.setOnClickListener {
+        android.app.AlertDialog.Builder(this).setTitle("How are you feeling?").setItems(feelings.toTypedArray()) { _, index ->
+            feeling = feelings[index]
+            picker.text = feeling
+            save.isEnabled = true; save.alpha = 1f
+        }.show()
+    }
+    divider(group)
+    save = button("Save check-in", group) {
         val today = LocalDate.now().toString()
         prefs.edit().putStringSet("days", prefs.getStringSet("days", emptySet()).orEmpty() + today)
-            .putString("lastDay", today).putString("feeling", selected.text.toString()).apply()
+            .putString("lastDay", today).putString("feeling", feeling).apply()
         show(Page.HOME)
     }
+    save.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+    save.setPadding(0, 0, 0, 0)
+    save.typeface = bodyFont; save.textSize = 18f
     save.isEnabled = false
-    choices.setOnCheckedChangeListener { _, id -> save.isEnabled = id != -1 }
-    label("Your latest feeling and check-in dates stay on this phone.", 14)
+    save.alpha = .45f
+    label("Your latest feeling and check-in dates stay on this phone.", 17, tint = secondary).setPadding(dp(22), 0, dp(30), 0)
     prefs.getString("lastDay", null)?.let { day ->
         label("${prefs.getString("feeling", "")} · $day")
         button("Delete check-in") {
@@ -107,23 +201,57 @@ internal fun ReaderActivity.checkIn() {
 }
 internal fun ReaderActivity.settings() {
     title("Settings", "Done") { show(Page.HOME) }
-    button("Dark appearance · " + if (dark) "On" else "Off") {
+    fun toggle(name: String, value: Boolean, parent: LinearLayout, change: () -> Unit) {
+        parent.addView(Switch(this).apply {
+            text = name; isChecked = value; typeface = bodyFont; textSize = 18f
+            setTextColor(ink); minHeight = dp(57)
+            switchMinWidth = dp(68)
+            thumbTintList = null
+            trackTintList = null
+            thumbDrawable = android.graphics.drawable.InsetDrawable(shape(android.graphics.Color.WHITE, 22).apply {
+                setSize(dp(36), dp(26))
+            }, dp(2))
+            trackDrawable = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_checked), shape(accent, 24).apply { setSize(dp(68), dp(30)) })
+                addState(intArrayOf(), shape(if (dark) color("#504D53") else color("#C9C8CA"), 24).apply { setSize(dp(68), dp(30)) })
+            }
+            setOnCheckedChangeListener { _, _ -> change() }
+        }, LinearLayout.LayoutParams(-1, -2))
+    }
+    val appearance = box().apply {
+        val frame = layoutParams as LinearLayout.LayoutParams
+        frame.topMargin = dp(12)
+        setPadding(dp(21), 0, dp(21), 0)
+    }
+    toggle("Dark appearance", dark, appearance) {
         prefs.edit().putBoolean("dark", !dark).apply(); recreate()
     }
-    button("View introduction") { step = 0; show(Page.INTRO) }
-    label("Encouragement", 20); stylePicker()
+    divider(appearance)
+    listAction("View introduction", appearance) { step = 0; show(Page.INTRO) }.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+    sectionLabel("Encouragement"); stylePicker()
     val reminder = prefs.getBoolean("reminder", false)
-    button("Weekly check-in reminder · " + if (reminder) "On" else "Off") {
+    val reminders = box().apply {
+        (layoutParams as LinearLayout.LayoutParams).topMargin = dp(16)
+        setPadding(dp(21), dp(3), dp(21), dp(3))
+    }
+    toggle("Weekly check-in reminder", reminder, reminders) {
         if (!reminder && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 62)
         else { Reminder.set(this, !reminder); show(page) }
     }
-    label("Sundays around 6 PM, local time.", 14)
-    button(account.email ?: "Sign in to Logos") { signIn(Page.SETTINGS) }
+    label("Sundays around 6 PM, local time. The notification simply says “Time for a check-in.”", 16, tint = secondary).setPadding(dp(20), 0, dp(10), dp(18))
+    listAction(account.email ?: "Sign in to Logos") { signIn(Page.SETTINGS) }
 }
 internal fun ReaderActivity.auth() {
+    content.setPadding(dp(26), dp(39), dp(26), dp(18))
+    val pendingIntro = prefs.getBoolean("accountPending", false)
+    val bar = row()
+    bar.gravity = Gravity.END
+    button(if (pendingIntro) "Continue as guest" else "Done", bar) {
+        prefs.edit().putBoolean("accountPending", false).apply(); challenge = ""; show(authReturn)
+    }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2); background = shape(card, 32) }
     content.addView(ImageView(this).apply { setImageResource(R.drawable.logos); scaleType = ImageView.ScaleType.FIT_CENTER }, dp(52), dp(52))
-    title(if (account.email != null) "Your account" else if (challenge.isBlank()) "Sign in to Logos" else "Check your email")
+    label(if (account.email != null) "Your account" else if (challenge.isBlank()) "Continue with email" else "Check your email", 38).setPadding(0, dp(32), 0, dp(8))
     account.email?.let {
         label(it)
         button("Sign out") {
@@ -132,7 +260,7 @@ internal fun ReaderActivity.auth() {
             later { Api.request("auth/logout", JSONObject(), old) }
             show(Page.HOME)
         }
-        button("Done") { show(authReturn) }; return
+        return
     }
     fun send(address: String) {
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()) { notice("Enter a valid email address."); return }
@@ -141,13 +269,30 @@ internal fun ReaderActivity.auth() {
         }
     }
     if (challenge.isBlank()) {
-        label("Get a sign-in code by email.")
-        val field = input("Email address", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        label("We’ll email you a one-time code to sign in or create your account.", 17, tint = secondary).apply { textSize = 18.2f; setPadding(0, 0, 0, dp(24)) }
+        label("Email", 16)
+        val field = input("you@example.com", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        field.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_mail, 0, 0, 0)
+        field.compoundDrawablePadding = dp(8)
         field.setText(email)
-        button("Send code", primary = true) { send(field.text.toString().trim()) }
+        val sendButton = button("Send code", primary = true) { send(field.text.toString().trim()) }
+        sendButton.apply { background = shape(accent, 14); minHeight = dp(56)
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(18)
+        }
+        fun updateSend() {
+            sendButton.isEnabled = field.text.isNotBlank()
+            sendButton.alpha = if (sendButton.isEnabled) 1f else .35f
+        }
+        field.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = updateSend()
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        updateSend()
     } else {
         label("Enter the code sent to $email.")
-        val field = input("Email code", InputType.TYPE_CLASS_NUMBER)
+        label("Email code", 15)
+        val field = input("6-digit code", InputType.TYPE_CLASS_NUMBER)
         field.filters = arrayOf(InputFilter.LengthFilter(8))
         button("Verify code", primary = true) {
             val code = field.text.toString()
@@ -161,9 +306,5 @@ internal fun ReaderActivity.auth() {
         }
         button("Resend code") { send(email) }
         button("Use another email") { challenge = ""; show(page) }
-    }
-    val pendingIntro = prefs.getBoolean("accountPending", false)
-    button(if (pendingIntro) "Continue as guest" else "Done") {
-        prefs.edit().putBoolean("accountPending", false).apply(); challenge = ""; show(authReturn)
     }
 }

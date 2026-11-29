@@ -14,10 +14,10 @@ import {
 } from "lucide-react";
 
 const links = [
-  { key: "overview", href: "/", title: "Overview", Icon: LayoutGrid },
-  { key: "partners", href: "/partners", title: "Partners", Icon: UsersRound },
-  { key: "devices", href: "/devices", title: "Devices", Icon: Smartphone },
-  { key: "privacy", href: "/privacy", title: "Privacy", Icon: Fingerprint },
+  { key: "overview", href: "/dashboard", title: "Overview", Icon: LayoutGrid },
+  { key: "partners", href: "/dashboard/partners", title: "Partners", Icon: UsersRound },
+  { key: "devices", href: "/dashboard/devices", title: "Devices", Icon: Smartphone },
+  { key: "privacy", href: "/dashboard/privacy", title: "Privacy", Icon: Fingerprint },
 ] as const;
 export type Section = (typeof links)[number]["key"];
 export function WorkspaceShell({
@@ -55,7 +55,7 @@ export function WorkspaceShell({
   return (
     <div className="shell live-shell">
       <aside>
-        <Link href="/" className="brand">
+        <Link href="/dashboard" className="brand">
           <img src="/brand/logos.png" alt="" width="38" height="38" />
           Logos
         </Link>

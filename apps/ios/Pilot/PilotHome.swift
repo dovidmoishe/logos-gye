@@ -347,6 +347,8 @@ private struct PauseView: View {
 }
 
 private struct PilotSettings: View {
+    @EnvironmentObject private var account: ReaderAccount
+    @State private var showingAccount = false
     @Binding var faith: Bool
     @Binding var dark: Bool
     let showIntroduction: () -> Void
@@ -372,7 +374,13 @@ private struct PilotSettings: View {
                     })).disabled(busy)
                     if !message.isEmpty { Text(message) }
                 } footer: { Text("Sundays at 6 PM, local time. The notification simply says “Time for a check-in.”") }
+                Section {
+                    Button(account.email ?? "Sign in to Logos") { showingAccount = true }
+                }
             }.screenTitle("Settings").toolbar { Button("Done") { dismiss() } }.scrollContentBackground(.hidden).background(PilotTheme.canvas)
+            .sheet(isPresented: $showingAccount) {
+                NavigationStack { ReaderSignIn { showingAccount = false } }
+            }
             .task(id: phase) {
                 if phase == .active {
                     let center = UNUserNotificationCenter.current()

@@ -12,7 +12,7 @@ import android.view.View
 import android.widget.*
 import java.util.concurrent.Executors
 
-internal enum class Page { INTRO, HOME, CHECK, SETTINGS, AUTH, READ, TOPICS, SAVED, CHAPTER, PROTECTION, SHIELD, PARTNERS, INVITE, REPORT, PAIR }
+internal enum class Page { INTRO, HOME, CHECK, SETTINGS, AUTH, READ, TOPICS, SAVED, CHAPTER, PROTECTION, SHIELD, PARTNERS, INVITE, REPORT, PREVIEW, PAIR }
 
 class ReaderActivity : Activity() {
     internal val prefs by lazy { getSharedPreferences("logos", MODE_PRIVATE) }
@@ -35,7 +35,7 @@ class ReaderActivity : Activity() {
     private lateinit var feedback: TextView
     internal val dark get() = prefs.getBoolean("dark", false)
     internal val canvas get() = color(if (dark) "#1B1B1C" else "#FAF9F6")
-    internal val ink get() = color(if (dark) "#F5F1F8" else "#231D29")
+    internal val ink get() = color(if (dark) "#FFFFFF" else "#000000")
     internal val accent get() = color(if (dark) "#CCB3EB" else "#5E4778")
     internal val card get() = color(if (dark) "#29292B" else "#FFFFFF")
     internal val font by lazy { Typeface.createFromAsset(assets, "Urbanist-SemiBold.ttf") }
@@ -84,12 +84,13 @@ class ReaderActivity : Activity() {
         page = next
         revision++
         pending = false
-        val root = column().apply { setBackgroundColor(canvas); fitsSystemWindows = true }
-        window.statusBarColor = canvas
-        window.navigationBarColor = canvas
+        val surface = if (!dark && next in setOf(Page.PARTNERS, Page.INVITE, Page.REPORT, Page.PREVIEW)) color("#F2F2F7") else canvas
+        val root = column().apply { setBackgroundColor(surface); fitsSystemWindows = true }
+        window.statusBarColor = surface
+        window.navigationBarColor = surface
         window.decorView.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         val scroller = ScrollView(this).apply { isFillViewport = true }
-        content = column().apply { setPadding(dp(24), dp(12), dp(24), dp(16)) }
+        content = column().apply { clipToPadding = false; setPadding(dp(24), dp(12), dp(24), dp(16)) }
         scroller.addView(content)
         val stage = FrameLayout(this)
         stage.addView(scroller)
@@ -97,7 +98,19 @@ class ReaderActivity : Activity() {
         footer = column().apply { setPadding(dp(16), 0, dp(16), dp(8)) }
         if (!GlassNavigation.contains(next)) root.addView(footer)
         feedback = TextView(this).apply { setTextColor(accent); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-        setContentView(root)
+        if (next == Page.CHECK || next == Page.SETTINGS) {
+            val backdrop = if (dark) color("#161517") else color("#CAC8C7")
+            window.statusBarColor = backdrop
+            val sheet = FrameLayout(this).apply { setBackgroundColor(backdrop) }
+            root.background = shape(canvas, 26).apply {
+                val r = dp(26).toFloat()
+                cornerRadii = floatArrayOf(r,r,r,r,0f,0f,0f,0f)
+            }
+            root.clipToOutline = true
+            content.setPadding(dp(16), 0, dp(16), dp(24))
+            sheet.addView(root, FrameLayout.LayoutParams(-1, -1).apply { topMargin = dp(65) })
+            setContentView(sheet)
+        } else setContentView(root)
         when (page) {
             Page.INTRO -> intro()
             Page.HOME -> home()
@@ -114,10 +127,11 @@ class ReaderActivity : Activity() {
             Page.PARTNERS -> partners.open()
             Page.INVITE -> partners.invite()
             Page.REPORT -> partners.report()
+            Page.PREVIEW -> partners.preview()
         }
         content.addView(feedback, if (content.childCount > 0) 1 else 0)
         if (GlassNavigation.contains(next)) {
-            val margin = dp(12)
+            val margin = dp(23)
             val navigation = GlassNavigation(this, next, previousPage, content, scroller)
             stage.addView(navigation, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply {
                 setMargins(dp(16), 0, dp(16), margin)
@@ -134,7 +148,7 @@ class ReaderActivity : Activity() {
     internal fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     internal fun row(parent: LinearLayout = content) = LinearLayout(this).also { parent.addView(it) }
     internal fun box(): LinearLayout = column().also {
-        it.setPadding(dp(18), dp(14), dp(18), dp(16))
+        it.setPadding(dp(21), dp(14), dp(21), dp(16))
         it.background = shape(card, 22)
         content.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
     }
@@ -149,12 +163,41 @@ class ReaderActivity : Activity() {
     internal fun title(value: String, action: String? = null, click: () -> Unit = {}) {
         val bar = row()
         bar.gravity = Gravity.CENTER_VERTICAL
-        label(value, 32, bar).layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        if (action != null) button(action, bar, click = click).layoutParams = LinearLayout.LayoutParams(-2, -2)
+        bar.clipChildren = false
+        if (page == Page.CHECK || page == Page.SETTINGS) {
+            (bar.layoutParams as LinearLayout.LayoutParams).topMargin = -dp(14)
+        }
+        if (page == Page.CHAPTER || page == Page.PARTNERS) {
+            bar.minimumHeight = dp(66)
+            backButton(bar) { show(if (page == Page.CHAPTER) Page.READ else Page.PROTECTION) }
+            label(value, 19, bar).apply {
+                gravity = Gravity.CENTER; typeface = font; setPadding(0, 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            }
+            bar.addView(View(this), dp(44), 1)
+            return
+        }
+        if (page in setOf(Page.HOME, Page.READ, Page.PROTECTION)) {
+            bar.setPadding(0, dp(18), 0, 0)
+            (bar.layoutParams as LinearLayout.LayoutParams).apply { leftMargin = -dp(7); rightMargin = -dp(7) }
+        }
+        bar.minimumHeight = dp(if (page == Page.CHECK || page == Page.SETTINGS) 62 else 84)
+        (bar.layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(if (page == Page.CHECK) 0 else 12)
+        label(value, 35, bar).apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            if (page == Page.HOME || page == Page.READ) translationX = -dp(2).toFloat()
+        }
+        if (action != null) button(action, bar, click = click).apply {
+            layoutParams = LinearLayout.LayoutParams(if (action == "⚙") dp(48) else -2, -2)
+            textSize = 18f; typeface = bodyFont
+            setPadding(dp(15), dp(7), dp(15), dp(7))
+            background = shape(card, 28)
+            if (action == "⚙") { contentDescription = "Settings"; textSize = 23f }
+        }
     }
     internal fun button(value: String, parent: LinearLayout = content, primary: Boolean = false, click: () -> Unit): Button =
         Button(this).apply {
-            text = value; isAllCaps = false; typeface = font; textSize = 16f
+            stateListAnimator = null; text = value; isAllCaps = false; typeface = font; textSize = 16f
             minWidth = 0; minimumWidth = 0; minHeight = dp(48); gravity = Gravity.CENTER
             setPadding(dp(10), dp(8), dp(10), dp(8))
             setTextColor(if (primary) canvas else accent)
@@ -163,6 +206,37 @@ class ReaderActivity : Activity() {
             parent.addView(this, (if (parent.orientation == LinearLayout.HORIZONTAL) LinearLayout.LayoutParams(0, -2, 1f)
                 else LinearLayout.LayoutParams(-1, -2)).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
         }
+    internal fun backButton(parent: LinearLayout, click: () -> Unit) {
+        parent.addView(ImageButton(this).apply {
+            contentDescription = "Back"
+            setImageResource(R.drawable.ic_chevron)
+            rotation = 180f
+            setColorFilter(ink)
+            background = shape(card, 28)
+            setOnClickListener { click() }
+        }, LinearLayout.LayoutParams(dp(46), dp(46)))
+    }
+
+    internal fun divider(parent: LinearLayout) {
+        parent.addView(View(this).apply {
+            setBackgroundColor(if (dark) color("#484549") else color("#E5E3E3"))
+        }, -1, dp(1))
+    }
+
+    internal fun sectionLabel(value: String) = label(value, 17, tint = if (dark) color("#BAB6BE") else color("#777279")).apply {
+        textSize = 18f
+        setPadding(dp(20), dp(14), dp(12), dp(9))
+    }
+
+    internal fun listAction(value: String, parent: LinearLayout = content, click: () -> Unit) =
+        button(value, parent, click = click).apply {
+            typeface = bodyFont
+            textSize = 18f
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setPadding(dp(if (parent == content) 20 else 0), dp(8), dp(10), dp(8))
+            minHeight = dp(54)
+        }
+
     internal fun input(hintText: String, kind: Int) = EditText(this).apply {
         hint = hintText; inputType = kind; isSingleLine = true; setTextColor(ink); typeface = bodyFont
         setHintTextColor(if (dark) color("#B7B2BA") else color("#68626C"))
@@ -212,7 +286,7 @@ class ReaderActivity : Activity() {
             Page.AUTH -> if (challenge.isNotEmpty()) { challenge = ""; show(page) } else if (prefs.getBoolean("accountPending", false)) super.onBackPressed() else show(authReturn)
             Page.HOME -> super.onBackPressed()
             Page.CHAPTER, Page.TOPICS, Page.SAVED -> show(Page.READ)
-            Page.INVITE, Page.REPORT -> show(Page.PARTNERS)
+            Page.INVITE, Page.REPORT, Page.PREVIEW -> show(Page.PARTNERS)
             Page.PARTNERS, Page.SHIELD, Page.PAIR -> show(Page.PROTECTION)
             else -> show(Page.HOME)
         }

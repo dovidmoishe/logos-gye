@@ -49,7 +49,7 @@ internal class Reading(private val ui: ReaderActivity) {
     }
 
     fun open(): Unit = with(ui) {
-        title("Read", "Options") { menu() }
+        title("Read", if (offline) "Explore KJV" else "•••") { if (offline) toggleOffline() else menu() }
         if (verses.isEmpty()) {
             val cached = if (!offline && account.email == null) legacy.getString("featured", null) else null
             verses = cached?.let { runCatching { JSONObject(it).getJSONArray("verses").objects() }.getOrNull() }?.takeIf { it.isNotEmpty() } ?: bundled
@@ -59,10 +59,17 @@ internal class Reading(private val ui: ReaderActivity) {
         }
         val v = verses[position]
         val id = v.optString("verseId")
-        val panel = box()
-        label(v.getString("reference") + " · " + (v.optJSONObject("translation")?.optString("code") ?: "KJV"), 19, panel, accent)
-        val text = label(v.getString("text"), 32, panel)
-        text.setPadding(0, dp(28), 0, dp(30))
+        val panel = column().apply { setPadding(dp(2), 0, 0, dp(24)) }
+        panel.minimumHeight = dp((resources.configuration.screenHeightDp - 327).coerceAtLeast(310))
+        panel.gravity = android.view.Gravity.CENTER_VERTICAL
+        content.addView(panel)
+        label(v.getString("reference") + " · " + (v.optJSONObject("translation")?.optString("code") ?: "KJV"), 17, panel, accent).apply {
+            typeface = font; textSize = 18.5f
+            setCompoundDrawablesWithIntrinsicBounds(R.drawable.tab_book, 0, 0, 0)
+            compoundDrawablePadding = dp(8)
+        }
+        val text = label(v.getString("text"), 33, panel)
+        text.setPadding(0, dp(12), 0, dp(18))
         var down = 0f
         text.setOnTouchListener { view, e ->
             when (e.action) {
@@ -74,28 +81,52 @@ internal class Reading(private val ui: ReaderActivity) {
             val line = row(panel)
             button("Read chapter", line) { chapterVerse = v; show(Page.CHAPTER) }
             button(if (bookmarks.any { it.getString("verseId") == id }) "Unsave" else "Save", line) { interact(v, true) }
-            button(if (id in liked) "Unlike" else "Like", panel) { interact(v, false) }
             if (seen != id && account.email != null && loaded) {
                 leave(); appeared = SystemClock.elapsedRealtime(); seen = id; track("VERSE_IMPRESSION", id)
             }
         }
         if (id.isBlank() && v.getString("reference").startsWith("Psalm 23:")) {
-            button("Read chapter", panel) { chapterVerse = v; show(Page.CHAPTER) }
-            label("${position + 1} of ${verses.size}", 14, panel)
-        }
-        button("Share", panel) {
-            val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, v.getString("text") + "\n" + v.getString("reference") + " · KJV")
-            startActivity(Intent.createChooser(share, "Share verse"))
-            if (id.isNotBlank()) track("VERSE_SHARE", id)
+            button("Read chapter", panel) { chapterVerse = v; show(Page.CHAPTER) }.apply {
+                layoutParams = android.widget.LinearLayout.LayoutParams(-2, -2)
+                background = shape(if (dark) color("#373039") else color("#E8E3E8"), 28)
+                setPadding(dp(22), 0, dp(22), 0); textSize = 18f; typeface = bodyFont
+            }
         }
         val line = row()
-        button("Previous", line) { move(-1) }.isEnabled = position > 0
+        if (offline) {
+            if (position > 0) button("Previous", line) { move(-1) }.background = null
+            label("${position + 1} of ${verses.size}", 15, line).layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
+        } else button("•••", line) {
+            val like = if (id in liked) "Unlike" else "Like"
+            val options = buildList {
+                if (id.isNotBlank()) add(like)
+                add("Share")
+                if (position > 0) add("Previous")
+                add("Refresh verses")
+            }
+            AlertDialog.Builder(this).setItems(options.toTypedArray()) { _, index ->
+                when (options[index]) {
+                    like -> interact(v, false)
+                    "Previous" -> move(-1)
+                    "Refresh verses" -> fetch(false)
+                    else -> {
+                        val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, v.getString("text") + "\n" + v.getString("reference") + " · KJV")
+                        startActivity(Intent.createChooser(share, "Share verse"))
+                        if (id.isNotBlank()) track("VERSE_SHARE", id)
+                    }
+                }
+            }.show()
+        }.contentDescription = "Verse actions"
         val more = position == verses.lastIndex && !offline
-        button(if (!more) "Next verse" else if (cursor != null) "Keep reading" else if (account.email == null) "Sign in" else "Finish reading", line, true) {
-            if (more && cursor == null) { if (account.email == null) signIn(Page.READ) else show(Page.HOME) } else move(1)
-        }.isEnabled = !offline || position < verses.lastIndex
-        if (position == verses.lastIndex) button("Back to Home") { show(Page.HOME) }
-        if (offline) button("Explore KJV") { toggleOffline() } else button("Refresh verses") { fetch(false) }
+        button(if (offline && position == verses.lastIndex) "Finish reading" else if (!more) "Next verse" else if (cursor != null) "Keep reading" else if (account.email == null) "Sign in" else "Finish reading", line, true) {
+            if (offline && position == verses.lastIndex) show(Page.HOME) else if (more && cursor == null) { if (account.email == null) signIn(Page.READ) else show(Page.HOME) } else move(1)
+        }.apply {
+            background = null; setTextColor(accent)
+            gravity = android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL
+            if (this.text == "Next verse") { contentDescription = "Next verse"; this.text = "↓   Next verse" }
+        }
+        if (!offline && position == verses.lastIndex) button("Back to Home") { show(Page.HOME) }
+
         if (!offline && !loaded) fetch(false)
         else remember(v)
     }
@@ -195,10 +226,22 @@ internal class Reading(private val ui: ReaderActivity) {
     fun chapter(): Unit = with(ui) {
         val v = chapterVerse ?: return@with show(Page.READ)
         if (!v.has("verseId")) {
-            title("Psalm 23", "Done") { show(Page.READ) }
-            label("King James Version", 15)
-            bundled.forEachIndexed { index, row -> label("${index + 1}   " + row.getString("text"), 18,
-                tint = if (row.getString("reference") == v.getString("reference")) accent else ink) }
+            content.setPadding(dp(22), dp(34), dp(22), dp(16))
+            title("Psalm 23")
+            label("King James Version", 16).setPadding(0, dp(4), 0, dp(16))
+            bundled.forEachIndexed { index, verse ->
+                val line = row()
+                val selected = verse.getString("reference") == v.getString("reference")
+                line.setPadding(dp(12), dp(12), dp(16), dp(12))
+                (line.layoutParams as android.widget.LinearLayout.LayoutParams).bottomMargin = dp(18)
+                if (selected) line.background = shape(if (dark) color("#39323D") else color("#EAE7E9"), 12)
+                label((index + 1).toString(), 14, line, accent).setPadding(0, 0, dp(12), 0)
+                label(verse.getString("text"), 17, line).apply {
+                    textSize = 18.1f
+                    breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE
+                    setPadding(0, 0, 0, 0)
+                }
+            }
             return@with
         }
         title(v.getString("book") + " " + v.getInt("chapter"), "Done") { show(Page.READ) }

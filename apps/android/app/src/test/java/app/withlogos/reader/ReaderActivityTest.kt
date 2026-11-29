@@ -20,17 +20,20 @@ class ReaderActivityTest {
         yield(view)
         if (view is ViewGroup) for (index in 0 until view.childCount) yieldAll(all(view.getChildAt(index)))
     }
-    private fun ReaderActivity.text(value: String) = all(window.decorView).filterIsInstance<TextView>().first { it.text == value }
+    private fun ReaderActivity.text(value: String) = all(window.decorView).first { it.contentDescription == value || (it is TextView && it.text.toString() == value) }
 
     @Test fun introductoryAccountPromptComesAfterPrivacyAndCheckInStaysLocal() {
         val controller = Robolectric.buildActivity(ReaderActivity::class.java).setup()
         val app = controller.get()
         app.text("Meet Logos."); app.text("Continue").performClick()
-        app.text("Christian").performClick(); app.text("Continue").performClick()
+        app.text("Christian encouragement").performClick(); app.text("Continue").performClick()
         app.text("Your privacy."); app.text("Finish introduction").performClick()
-        app.text("Sign in to Logos"); app.text("Continue as guest").performClick()
+        app.text("Continue with email"); app.text("Continue as guest").performClick()
         app.text("Check in").performClick(); app.text("A moment for prayer")
-        app.text("Steady").performClick(); app.text("Save check-in").performClick()
+        app.text("Choose a feeling").performClick()
+        val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+        dialog.listView.performItemClick(null, 0, 0)
+        app.text("Save check-in").performClick()
         app.text("1 day"); app.text("Check in").performClick()
         app.text("Delete check-in").performClick(); app.text("Done").performClick()
         app.text("0 days")

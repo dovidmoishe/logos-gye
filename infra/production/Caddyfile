@@ -7,11 +7,7 @@
 	}
 }
 
-withlogos.app {
-	redir https://app.withlogos.app{uri} permanent
-}
-
-app.withlogos.app {
+withlogos.app, app.withlogos.app {
 	handle /api/* {
 		reverse_proxy api:3001
 	}

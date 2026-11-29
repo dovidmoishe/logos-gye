@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { WaitlistController } from "./waitlist";
 import { readFileSync } from "node:fs";
 import type { NestApplicationOptions } from "@nestjs/common";
 import { adguardResolver } from "./reporting/adguard";
@@ -72,7 +73,7 @@ class PartnerController {
 @Module({
   controllers: [
     FeedController, TopicsController, OnboardingController, InteractionsController, UsersController, LibraryController,
-    PartnerController,
+    WaitlistController, PartnerController,
     AccountController, EmailAuthController,
     DeviceController,
     AgreementsController,
@@ -94,6 +95,7 @@ export async function createApp(options: NestApplicationOptions = {}) {
   app.use("/dns-query", adguardResolver(app.get(Database)));
   app.use("/api/reporting/gateway", gatewayReceiver(app.get(Database)));
   app.use(cookieParser());
+  app.use("/api/waitlist", rateLimit({ windowMs: 60_000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false }));
   app.use(
     ["/api/auth/otp", "/api/auth/verify", "/api/account/login", "/api/account/register", "/api/device/pair"],
     rateLimit({

@@ -26,11 +26,16 @@ internal class GlassNavigation(
 ) : FrameLayout(ui) {
     companion object {
         private val pages = listOf(Page.HOME, Page.READ, Page.PROTECTION)
-        fun contains(page: Page) = page in pages
+        private fun tab(page: Page) = when (page) {
+            Page.CHAPTER, Page.SAVED -> Page.READ
+            Page.SHIELD, Page.PARTNERS, Page.REPORT, Page.PREVIEW, Page.INVITE, Page.PAIR -> Page.PROTECTION
+            else -> page
+        }
+        fun contains(page: Page) = tab(page) in pages
     }
 
-    private val selectedIndex = pages.indexOf(selected)
-    private var previousIndex = pages.indexOf(previous)
+    private val selectedIndex = pages.indexOf(tab(selected))
+    private var previousIndex = pages.indexOf(tab(previous))
     private val highlight = View(ui)
     private val tabs = LinearLayout(ui)
 
@@ -39,7 +44,7 @@ internal class GlassNavigation(
         val dark = ui.dark
         background = ui.shape(ui.canvas, radius)
         clipToOutline = true
-        elevation = ui.dp(7).toFloat()
+        elevation = ui.dp(2).toFloat()
         if (Build.VERSION.SDK_INT >= 28) {
             outlineAmbientShadowColor = ui.color("#6A577A")
             outlineSpotShadowColor = ui.color(if (dark) "#09070D" else "#887196")
@@ -72,23 +77,23 @@ internal class GlassNavigation(
             setStroke(ui.dp(1), ui.color(rim))
         }
         val surface = View(ui)
-        surface.background = if (dark) glass("#DD38333F", "#D12A262F", "#88625770")
-            else glass("#EFFFFFFF", "#CDEBE5F0", "#F8FFFFFF")
+        surface.background = if (dark) glass("#FF393939", "#F0333333", "#88625770")
+            else glass("#F7FAF9F7", "#FAF6F5F2", "#F8FFFFFF")
         addView(surface, LayoutParams(-1, -1))
-        highlight.background = if (dark) glass("#FF63546D", "#F4493A55", "#8F9A86A6")
-            else glass("#FFF0E9F8", "#E5D8C9E8", "#EBFFFFFF")
+        highlight.background = if (dark) glass("#FF242125", "#FF222123", "#66525055")
+            else glass("#FFF2F1EF", "#F1E7E5E3", "#EBFFFFFF")
         addView(highlight)
 
         val inset = ui.dp(5)
         tabs.setPadding(inset, inset, inset, inset)
-        val icons = listOf(R.drawable.tab_home, R.drawable.tab_book, R.drawable.tab_shield)
+        val icons = listOf(R.drawable.tab_home, R.drawable.tab_book_filled, R.drawable.tab_shield)
         val names = listOf("Home", "Read", "Protection")
         pages.forEachIndexed { index, page ->
             val active = index == selectedIndex
             val color = if (active) ui.color(if (dark) "#F8F0FF" else "#53346D") else ui.ink
             val tab = Button(ui).apply {
                 text = names[index]
-                textSize = 13f
+                textSize = 11.5f
                 typeface = ui.font
                 isAllCaps = false
                 isSelected = active
@@ -98,7 +103,7 @@ internal class GlassNavigation(
                 minimumWidth = 0
                 minHeight = ui.dp(52)
                 minimumHeight = ui.dp(52)
-                setPadding(ui.dp(3), ui.dp(5), ui.dp(3), ui.dp(5))
+                setPadding(ui.dp(3), ui.dp(4), ui.dp(3), ui.dp(4))
                 compoundDrawablePadding = ui.dp(2)
                 val icon = requireNotNull(ui.getDrawable(icons[index])).mutate()
                 icon.setTint(color)
@@ -115,7 +120,7 @@ internal class GlassNavigation(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val width = MeasureSpec.getSize(widthMeasureSpec).coerceAtMost(ui.dp(340))
+        val width = MeasureSpec.getSize(widthMeasureSpec).coerceAtMost(ui.dp(if (resources.configuration.fontScale > 1.2f) 360 else 292))
         val exactWidth = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
         tabs.measure(exactWidth, heightMeasureSpec)
         super.onMeasure(exactWidth, MeasureSpec.makeMeasureSpec(tabs.measuredHeight, MeasureSpec.EXACTLY))

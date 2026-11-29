@@ -2,6 +2,13 @@ export default {
   output: "standalone",
   agentRules: false,
   devIndicators: false,
+  async redirects() {
+    return [
+      { source: "/welcome", destination: "/", permanent: true },
+      { source: "/account", destination: "/dashboard/devices", permanent: true },
+      { source: "/:section(partners|devices|privacy)", destination: "/dashboard/:section", permanent: true },
+    ];
+  },
   async rewrites() {
     return [
       {

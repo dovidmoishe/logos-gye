@@ -35,7 +35,7 @@ export class PartnerReportWorker
   onApplicationBootstrap() {
     if (process.env.PARTNER_SMTP_URL || process.env.SENVIOK_API_KEY) {
       this.link = new URL(
-        "/partners",
+        "/dashboard/partners",
         process.env.PARTNER_DASHBOARD_ORIGIN,
       ).href;
       if (!isMailbox(process.env.PARTNER_MAIL_FROM ?? ""))

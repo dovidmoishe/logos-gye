@@ -139,7 +139,7 @@ export default function Dashboard({ section }: { section: Section }) {
             Workspace <ChevronRight size={13} />
             <b>{current.name}</b>
           </div>
-          <Link className="textlink" href="/account">My workspace →</Link>
+          <Link className="textlink" href="/dashboard">My workspace →</Link>
           <span className="chip">
             <i /> Demo workspace
           </span>

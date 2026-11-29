@@ -33,7 +33,7 @@ struct ScreenTimeProtection: View {
             }
             if !error.isEmpty { Text(error).font(.footnote) }
         } header: {
-            Text("Screen Time shield")
+            Text("App and website shield")
         } footer: {
             Text("Selected apps and websites open a Logos pause screen. DNS filtering runs separately.")
         }
