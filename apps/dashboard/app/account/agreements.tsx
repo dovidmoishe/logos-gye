@@ -1,7 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
+import Link from "next/link";
+import { DeviceRow, type Device } from "./devices";
 import {
+  ArrowUpRight,
+  Smartphone,
   Check,
   ClipboardList,
   Mail,
@@ -34,7 +38,10 @@ type WeeklyReport = {
   status: "awaiting_first_week" | "available" | "unavailable";
   weekStart: number;
   weekEnd: number;
-  observations?: { coverage: "unknown" | "gaps" | "sampled_each_hour"; groupedRequests: number | null };
+  observations?: {
+    coverage: "unknown" | "gaps" | "sampled_each_hour";
+    groupedRequests: number | null;
+  };
   groupedRequests: number | null;
 };
 function weeklySummary(report: WeeklyReport) {
@@ -42,13 +49,16 @@ function weeklySummary(report: WeeklyReport) {
   if (observed) {
     if (observed.coverage === "unknown")
       return "No DNS activity was recorded. Coverage is unknown for this week.";
-    const coverage = observed.coverage === "gaps"
-      ? "Some hours had no DNS observations."
-      : "DNS activity was sampled every hour.";
+    const coverage =
+      observed.coverage === "gaps"
+        ? "Some hours had no DNS observations."
+        : "DNS activity was sampled every hour.";
     return `Grouped blocked requests observed: ${observed.groupedRequests}. ${coverage} Activity between observations is unknown.`;
   }
-  if (report.status === "awaiting_first_week") return "This is the first full week covered by your agreement.";
-  if (report.status === "unavailable") return "No report data is available for this week.";
+  if (report.status === "awaiting_first_week")
+    return "This is the first full week covered by your agreement.";
+  if (report.status === "unavailable")
+    return "No report data is available for this week.";
   return "Grouped blocked requests: " + report.groupedRequests;
 }
 
@@ -116,7 +126,13 @@ export function ReportPreview() {
   );
 }
 
-export function AccountAgreements({ username }: { username: string }) {
+export function AccountAgreements({
+  username,
+  overviewDevices,
+}: {
+  username: string;
+  overviewDevices?: Device[];
+}) {
   const [opened, setOpened] = useState<{
     id: string;
     report: WeeklyReport;
@@ -212,14 +228,22 @@ export function AccountAgreements({ username }: { username: string }) {
   }
   function agreement(row: Agreement) {
     const outgoing = row.owner === username;
-    const reverse = current.find((other) => other.owner === row.recipient && other.recipient === row.owner);
+    const reverse = current.find(
+      (other) => other.owner === row.recipient && other.recipient === row.owner,
+    );
     const offerReturn = !outgoing && row.status === "Connected" && !reverse;
     let sharingDetail = "Weekly grouped counts";
     if (row.status === "Pending") {
-      const expires = new Date(row.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      const expires = new Date(row.expiresAt).toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+      });
       sharingDetail = "Invitation expires " + expires;
     } else if (row.status === "Connected" && reverse) {
-      sharingDetail = reverse.status === "Connected" ? "Sharing both ways" : "Return invitation pending";
+      sharingDetail =
+        reverse.status === "Connected"
+          ? "Sharing both ways"
+          : "Return invitation pending";
     }
     return (
       <li className="agreement" key={row.id}>
@@ -235,8 +259,12 @@ export function AccountAgreements({ username }: { username: string }) {
             <strong>{outgoing ? row.recipient : row.owner}</strong>
             <small>
               {row.status === "Pending"
-                ? outgoing ? "Waiting for their response" : "Invited you to receive their report"
-                : outgoing ? "Your weekly report" : "Their weekly report"}
+                ? outgoing
+                  ? "Waiting for their response"
+                  : "Invited you to receive their report"
+                : outgoing
+                  ? "Your weekly report"
+                  : "Their weekly report"}
             </small>
           </div>
           <span className="chip" data-status={row.status}>
@@ -244,48 +272,6 @@ export function AccountAgreements({ username }: { username: string }) {
           </span>
         </div>
         <small className="agreement-detail">{sharingDetail}</small>
-        {row.status === "Connected" && row.recipient.includes("@") && (
-          <div className="agreement-detail">
-            <label className="consent">
-              <input
-                type="checkbox"
-                disabled={busy}
-                checked={outgoing ? row.ownerAlerts : row.partnerAlerts}
-                onChange={(e) => {
-                  const enabled = e.target.checked;
-                  void run(() =>
-                    api.patch("/agreements/" + row.id + "/alerts", { enabled }),
-                  );
-                }}
-              />
-              Check-in emails
-            </label>
-            <small>
-              {row.ownerAlerts && row.partnerAlerts
-                ? "Both agreed. The partner can receive at most one check-in email per hour. Additional blocks still count."
-                : "When both agree, share this week’s observed count and email the partner after a filter block. Up to one email per hour."}
-            </small>
-          </div>
-        )}
-        {offerReturn && (
-          <div className="agreement-detail">
-            {row.canShareBack ? (confirmShare === row.id ? (
-              <>
-                <p>Invite {row.owner} to see weekly blocked-request counts from your iPhone. Sharing starts when they accept.</p>
-                <div className="row-actions">
-                  <button className="primary" disabled={busy} onClick={async () => {
-                    if (await run(() => api.post("/agreements/" + row.id + "/share-back", { scope }))) {
-                      setConfirmShare(null);
-                      setNotice("Invitation sent. Your partner can accept it in Logos.");
-                    }
-                  }}>Send invitation</button>
-                  <button className="textlink" disabled={busy} onClick={() => setConfirmShare(null)}>Cancel</button>
-                </div>
-              </>
-            ) : <button className="secondary" disabled={busy} onClick={() => setConfirmShare(row.id)}>Share my report too</button>)
-            : <small>To share your report back, first sign in to Logos on your iPhone.</small>}
-          </div>
-        )}
         <div className="row-actions">
           {row.status === "Pending" && !outgoing && (
             <>
@@ -309,24 +295,122 @@ export function AccountAgreements({ username }: { username: string }) {
             <button
               disabled={busy}
               className="secondary"
+              aria-expanded={reportId === row.id}
               onClick={() => openReport(row.id)}
             >
-              View weekly report
+              {reportId === row.id
+                ? "Close weekly report"
+                : "View weekly report"}
             </button>
           )}
-          {(row.status === "Connected" ||
-            (outgoing && row.status === "Pending")) && (
+          {outgoing && row.status === "Pending" && (
             <button
               className="textlink"
               disabled={busy}
               onClick={() => respond(row.id, "revoke")}
             >
-              {row.status === "Pending" ? "Cancel invitation" : outgoing ? "Stop sharing my report" : "Stop receiving this report"}
+              Cancel invitation
             </button>
           )}
         </div>
         {opened?.id === row.id && (
           <WeekResult report={opened.report} activity={opened.activity} />
+        )}
+        {row.status === "Connected" && (
+          <details className="sharing-settings">
+            <summary>Sharing settings</summary>
+            {row.status === "Connected" && row.recipient.includes("@") && (
+              <div className="agreement-detail">
+                <label className="consent">
+                  <input
+                    type="checkbox"
+                    disabled={busy}
+                    checked={outgoing ? row.ownerAlerts : row.partnerAlerts}
+                    onChange={(e) => {
+                      const enabled = e.target.checked;
+                      void run(() =>
+                        api.patch("/agreements/" + row.id + "/alerts", {
+                          enabled,
+                        }),
+                      );
+                    }}
+                  />
+                  Check-in emails
+                </label>
+                <small>
+                  {row.ownerAlerts && row.partnerAlerts
+                    ? "Both agreed. The partner can receive at most one check-in email per hour. Additional blocks still count."
+                    : "When both agree, share this week’s observed count and email the partner after a filter block. Up to one email per hour."}
+                </small>
+              </div>
+            )}
+            {offerReturn && (
+              <div className="agreement-detail">
+                {row.canShareBack ? (
+                  confirmShare === row.id ? (
+                    <>
+                      <p>
+                        Invite {row.owner} to see weekly blocked-request counts
+                        from your iPhone. Sharing starts when they accept.
+                      </p>
+                      <div className="row-actions">
+                        <button
+                          className="primary"
+                          disabled={busy}
+                          onClick={async () => {
+                            if (
+                              await run(() =>
+                                api.post(
+                                  "/agreements/" + row.id + "/share-back",
+                                  { scope },
+                                ),
+                              )
+                            ) {
+                              setConfirmShare(null);
+                              setNotice(
+                                "Invitation sent. Your partner can accept it in Logos.",
+                              );
+                            }
+                          }}
+                        >
+                          Send invitation
+                        </button>
+                        <button
+                          className="textlink"
+                          disabled={busy}
+                          onClick={() => setConfirmShare(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <button
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => setConfirmShare(row.id)}
+                    >
+                      Share my report too
+                    </button>
+                  )
+                ) : (
+                  <small>
+                    To share your report back, first sign in to Logos on your
+                    iPhone.
+                  </small>
+                )}
+              </div>
+            )}
+            <button
+              className="textlink"
+              disabled={busy}
+              onClick={() => respond(row.id, "revoke")}
+            >
+              {outgoing
+                ? "Stop sharing my report"
+                : "Stop receiving this report"}
+            </button>
+          </details>
         )}
       </li>
     );
@@ -337,167 +421,272 @@ export function AccountAgreements({ username }: { username: string }) {
   const past = rows.filter(
     (a) => a.status !== "Connected" && a.status !== "Pending",
   );
+  const connected = new Set(
+    current
+      .filter((a) => a.status === "Connected")
+      .map((a) => (a.owner === username ? a.recipient : a.owner)),
+  ).size;
+  const pending = current.filter((a) => a.status === "Pending").length;
+  const phones = overviewDevices
+    ?.filter((d) => d.state === "paired")
+    .sort((a, b) => (b.checkedAt ?? 0) - (a.checkedAt ?? 0));
   return (
-    <div className="dashboard-grid">
-      <div>
-        <section className="panel">
-          <div className="panelhead">
-            <h2>Your partners</h2>
-            <button
-              className="icon-button"
-              aria-label="Refresh agreements"
-              disabled={busy}
-              onClick={load}
-            >
-              <RefreshCw size={16} />
-            </button>
-          </div>
-          {loaded && (
-            <small>
-              {new Set(current.filter((a) => a.status === "Connected").map((a) => a.owner === username ? a.recipient : a.owner)).size} connected partners
-              · {current.filter((a) => a.status === "Pending").length} pending
-            </small>
-          )}
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p role="status" className="notice">
-              {notice}
-            </p>
-          )}
-          {!loaded && busy && <p role="status">Loading agreements…</p>}
-          {loaded &&
-            (current.length ? (
-              <>
-                {[
-                  { title: "Invitations", items: current.filter((a) => a.status === "Pending") },
-                  { title: "Reports you share", items: current.filter((a) => a.status === "Connected" && a.owner === username) },
-                  { title: "Reports you receive", items: current.filter((a) => a.status === "Connected" && a.owner !== username) },
-                ].filter((group) => group.items.length).map((group) => (
-                  <section key={group.title} className="report-direction"><h3>{group.title}</h3><ul>{group.items.map(agreement)}</ul></section>
-                ))}
-              </>
-            ) : (
-              <div className="quiet-empty">
-                <UsersRound size={24} />
-                <h3>No partners yet</h3>
-                <small>Choose someone you trust to check in with.</small>
+    <>
+      {phones && (
+        <div className="account-stats" aria-label="Account summary">
+          {[
+            {
+              title: "Connected devices",
+              value: phones.length,
+              Icon: Smartphone,
+              href: "/dashboard/devices",
+            },
+            {
+              title: "Connected partners",
+              value: loaded ? connected : "—",
+              Icon: UsersRound,
+              href: "/dashboard/partners",
+            },
+            {
+              title: "Pending invitations",
+              value: loaded ? pending : "—",
+              Icon: Mail,
+              href: "/dashboard/partners",
+            },
+          ].map(({ title, value, Icon, href }) => (
+            <Link key={title} href={href} className="account-stat">
+              <span>
+                <Icon size={17} />
+                {title}
+              </span>
+              <strong>{value}</strong>
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          ))}
+        </div>
+      )}
+      <div className="dashboard-grid agreement-layout">
+        <div>
+          <section className="panel partner-directory">
+            <div className="panelhead directory-head">
+              <div>
+                <h2>Your partners</h2>
+                {loaded && !phones && (
+                  <small>
+                    {connected} connected · {pending} pending
+                  </small>
+                )}
               </div>
-            ))}
-          {!adding && (
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() => {
-                setAdding(true);
-                setNotice("");
-              }}
-            >
-              <Plus size={16} /> Add partner
-            </button>
-          )}
-          {adding && (
-            <form
-              className="account-form invite-form"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!consent || busy) return;
-                if (
-                  await run(() =>
-                    api.post("/agreements", {
-                      username: recipient.trim(),
-                      scope,
-                    }),
-                  )
-                ) {
-                  setAdding(false);
-                  setConsent(false);
-                  setRecipient("");
-                  setNotice(
-                    "Invitation ready. Your partner can sign in to Logos to respond.",
-                  );
-                }
-              }}
-            >
-              <div className="panelhead">
-                <h3>Invite a partner</h3>
+              <div className="directory-tools">
                 <button
-                  type="button"
                   className="icon-button"
+                  aria-label="Refresh agreements"
                   disabled={busy}
-                  aria-label="Close invitation"
-                  onClick={() => {
+                  onClick={load}
+                >
+                  <RefreshCw size={16} />
+                </button>
+                {!adding && (
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={() => {
+                      setAdding(true);
+                      setNotice("");
+                    }}
+                  >
+                    <Plus size={16} />
+                    Add partner
+                  </button>
+                )}
+              </div>
+            </div>
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p role="status" className="notice">
+                {notice}
+              </p>
+            )}
+            {!loaded && busy && <p role="status">Loading agreements…</p>}
+            {adding && (
+              <form
+                className="account-form invite-form"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!consent || busy) return;
+                  if (
+                    await run(() =>
+                      api.post("/agreements", {
+                        username: recipient.trim(),
+                        scope,
+                      }),
+                    )
+                  ) {
                     setAdding(false);
                     setConsent(false);
                     setRecipient("");
-                  }}
-                >
-                  <X size={16} />
-                </button>
-              </div>
-              <label>
-                Partner email or pilot username
-                <input
-                  autoFocus
-                  required
-                  maxLength={254}
-                  value={recipient}
-                  onChange={(e) => {
-                    setRecipient(e.target.value);
-                    setConsent(false);
-                  }}
-                />
-              </label>
-              <small>
-                The invitation appears in their Logos account for seven days.
-                Email invitations link to Partners. Counts are visible after
-                sign-in.
-              </small>
-              <details>
-                <summary>How reporting works</summary>
-                <small>
-                  On an iPhone using Logos DNS or an enrolled Gateway connection, Logos counts
-                  blocked requests. Logos groups retries by domain and keeps the
-                  weekly total for 30 days. Either person can end sharing and
-                  remove the stored totals.
-                </small>
-              </details>
-              <label className="consent">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                I agree to share weekly grouped counts from my reporting iPhone
-                once they accept.
-              </label>
-              <button
-                className="primary"
-                disabled={busy || !consent || !recipient.trim()}
+                    setNotice(
+                      "Invitation ready. Your partner can sign in to Logos to respond.",
+                    );
+                  }
+                }}
               >
-                Create invitation
-              </button>
-            </form>
+                <div className="panelhead">
+                  <h3>Invite a partner</h3>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    disabled={busy}
+                    aria-label="Close invitation"
+                    onClick={() => {
+                      setAdding(false);
+                      setConsent(false);
+                      setRecipient("");
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                <label>
+                  Partner email or pilot username
+                  <input
+                    autoFocus
+                    required
+                    maxLength={254}
+                    value={recipient}
+                    onChange={(e) => {
+                      setRecipient(e.target.value);
+                      setConsent(false);
+                    }}
+                  />
+                </label>
+                <small>
+                  The invitation appears in their Logos account for seven days.
+                  Email invitations link to Partners. Counts are visible after
+                  sign-in.
+                </small>
+                <details>
+                  <summary>How reporting works</summary>
+                  <small>
+                    On an iPhone using Logos DNS or an enrolled Gateway
+                    connection, Logos counts blocked requests. Logos groups
+                    retries by domain and keeps the weekly total for 30 days.
+                    Either person can end sharing and remove the stored totals.
+                  </small>
+                </details>
+                <label className="consent">
+                  <input
+                    type="checkbox"
+                    checked={consent}
+                    onChange={(e) => setConsent(e.target.checked)}
+                  />
+                  I agree to share weekly grouped counts from my reporting
+                  iPhone once they accept.
+                </label>
+                <button
+                  className="primary"
+                  disabled={busy || !consent || !recipient.trim()}
+                >
+                  Create invitation
+                </button>
+              </form>
+            )}
+            {loaded &&
+              (current.length ? (
+                <>
+                  {[
+                    {
+                      title: "Invitations",
+                      items: current.filter((a) => a.status === "Pending"),
+                    },
+                    {
+                      title: "Reports you share",
+                      items: current.filter(
+                        (a) => a.status === "Connected" && a.owner === username,
+                      ),
+                    },
+                    {
+                      title: "Reports you receive",
+                      items: current.filter(
+                        (a) => a.status === "Connected" && a.owner !== username,
+                      ),
+                    },
+                  ]
+                    .filter((group) => group.items.length)
+                    .map((group) => (
+                      <section key={group.title} className="report-direction">
+                        <h3>{group.title}</h3>
+                        <ul>{group.items.map(agreement)}</ul>
+                      </section>
+                    ))}
+                </>
+              ) : (
+                <div className="quiet-empty">
+                  <UsersRound size={24} />
+                  <h3>No partners yet</h3>
+                  <small>Choose someone you trust to check in with.</small>
+                </div>
+              ))}
+          </section>
+          {past.length > 0 && (
+            <details className="panel">
+              <summary>Past agreements ({past.length})</summary>
+              <ul>{past.map(agreement)}</ul>
+            </details>
           )}
-        </section>
-        {past.length > 0 && (
-          <details className="panel">
-            <summary>Past agreements ({past.length})</summary>
-            <ul>{past.map(agreement)}</ul>
-          </details>
+        </div>
+        {phones ? (
+          <section className="panel checks-panel">
+            <div className="panelhead">
+              <h2>Device checks</h2>
+              <Link
+                className="icon-button"
+                href="/dashboard/devices"
+                aria-label="Manage devices"
+              >
+                <ArrowUpRight size={16} />
+              </Link>
+            </div>
+            {phones.length ? (
+              <ul className="workspace-devices">
+                {phones.slice(0, 3).map((device) => (
+                  <DeviceRow key={device.id} device={device} />
+                ))}
+              </ul>
+            ) : (
+              <p>
+                Sign in on your phone to connect it. Its latest safe check will
+                appear here.
+              </p>
+            )}
+            {phones.length > 3 && (
+              <Link className="textlink" href="/dashboard/devices">
+                View all devices →
+              </Link>
+            )}
+          </section>
+        ) : (
+          <aside className="panel report-panel">
+            <h2>What gets shared</h2>
+            <p>
+              Your partner sees a weekly count of grouped filter blocks. Website
+              names and personal check-ins stay private.
+            </p>
+            <details>
+              <summary>How two-way sharing works</summary>
+              <p>
+                Once you receive someone’s report, connect your own iPhone and
+                choose “Share my report too.” They can then accept your
+                invitation. Either direction can be ended separately.
+              </p>
+            </details>
+          </aside>
         )}
       </div>
-      <aside className="panel report-panel">
-        <h2>What gets shared</h2>
-        <p>Your partner sees a weekly count of grouped filter blocks. Website names and personal check-ins stay private.</p>
-        <details>
-          <summary>How two-way sharing works</summary>
-          <p>Once you receive someone’s report, connect your own iPhone and choose “Share my report too.” They can then accept your invitation. Either direction can be ended separately.</p>
-        </details>
-      </aside>
-    </div>
+    </>
   );
 }

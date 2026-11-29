@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import "./workspace.css";
 import {
+  ChevronRight,
   LayoutGrid,
   UsersRound,
   Smartphone,
@@ -15,9 +17,24 @@ import {
 
 const links = [
   { key: "overview", href: "/dashboard", title: "Overview", Icon: LayoutGrid },
-  { key: "partners", href: "/dashboard/partners", title: "Partners", Icon: UsersRound },
-  { key: "devices", href: "/dashboard/devices", title: "Devices", Icon: Smartphone },
-  { key: "privacy", href: "/dashboard/privacy", title: "Privacy", Icon: Fingerprint },
+  {
+    key: "partners",
+    href: "/dashboard/partners",
+    title: "Partners",
+    Icon: UsersRound,
+  },
+  {
+    key: "devices",
+    href: "/dashboard/devices",
+    title: "Devices",
+    Icon: Smartphone,
+  },
+  {
+    key: "privacy",
+    href: "/dashboard/privacy",
+    title: "Privacy",
+    Icon: Fingerprint,
+  },
 ] as const;
 export type Section = (typeof links)[number]["key"];
 export function WorkspaceShell({
@@ -81,8 +98,8 @@ export function WorkspaceShell({
       </aside>
       <main>
         <header>
-          <span>
-            Workspace <span aria-hidden="true"> / </span>{" "}
+          <span className="workspace-crumb">
+            Workspace <ChevronRight size={14} aria-hidden="true" />
             <b>{links.find((l) => l.key === section)?.title}</b>
           </span>
           <div className="header-tools">

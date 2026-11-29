@@ -5,26 +5,11 @@ import Link from "next/link";
 import { accountAPI as client, emailAuthAPI } from "../../lib/account";
 import { AccountAgreements, ReportPreview } from "./agreements";
 import { WorkspaceShell, type Section } from "./shell";
-import {
-  ArrowUpRight,
-  HeartHandshake,
-  ShieldCheck,
-  Smartphone,
-} from "lucide-react";
+import { BookOpen, Smartphone } from "lucide-react";
 
-type Device = {
-  id: string;
-  name: string;
-  state: "paired" | "pending" | "expired";
-  lastCheck: "blocked" | "open" | "unknown" | null;
-  checkedAt: number | null;
-};
+import { DeviceRow, type Device } from "./devices";
+
 type Account = { username: string; devices: Device[] };
-const outcomes = {
-  blocked: "Test domain blocked",
-  open: "Test domain resolved",
-  unknown: "Inconclusive",
-};
 export function AccountWorkspace({ section }: { section: Section }) {
   const [account, setAccount] = useState<Account | null>(null),
     [loading, setLoading] = useState(true);
@@ -84,7 +69,9 @@ export function AccountWorkspace({ section }: { section: Section }) {
   }
   async function sendCode(address: string) {
     const { data } = await emailAuthAPI.post<{ challenge: string }>(
-      "/otp", { email: address }, { timeout: 30000 },
+      "/otp",
+      { email: address },
+      { timeout: 30000 },
     );
     challenge.current = data.challenge;
     setSentTo(address);
@@ -109,12 +96,29 @@ export function AccountWorkspace({ section }: { section: Section }) {
       window.removeEventListener("focus", load);
     };
   }, [refresh]);
-  const titles = {
-    overview: "Your workspace",
-    partners: "Accountability partners",
-    devices: "Your devices",
-    privacy: "Privacy & sharing",
+  const pages = {
+    overview: {
+      lead: "Your ",
+      emphasis: "workspace",
+      intro: "Your devices, partners, and weekly reports in one place.",
+    },
+    partners: {
+      lead: "Accountability ",
+      emphasis: "partners",
+      intro: "Choose who receives your reports and whose reports you receive.",
+    },
+    devices: {
+      lead: "Your ",
+      emphasis: "devices",
+      intro: "Review connected phones and their latest protection checks.",
+    },
+    privacy: {
+      lead: "Privacy & ",
+      emphasis: "sharing",
+      intro: "See what your partner receives and manage their access.",
+    },
   };
+  const page = pages[section];
   return (
     <WorkspaceShell
       section={section}
@@ -132,32 +136,23 @@ export function AccountWorkspace({ section }: { section: Section }) {
         })
       }
     >
-      <div className="heading">
-        <h1>{titles[section]}</h1>
-      </div>
-      {(section === "overview" || section === "partners") && (
-        <section className="journal-hero">
-          <div>
-            <HeartHandshake size={24} aria-hidden="true" />
-            <h2>
-              {section === "partners"
-                ? "Your circle of support"
-                : "Weekly accountability"}
-            </h2>
-            <p>
-              {section === "partners"
-                ? "Invite someone to receive your report, or accept an invitation to receive theirs."
-                : "Connect your iPhone, choose a partner, and review your weekly reports here."}
-            </p>
-            {section === "overview" && (
-              <Link className="hero-link" href="/dashboard/partners">
-                Open partners <ArrowUpRight size={15} />
-              </Link>
+      <div className="heading workspace-heading">
+        <div>
+          <h1>
+            {!loading && !account ? (
+              <>
+                Sign in to <em>Logos</em>
+              </>
+            ) : (
+              <>
+                {page.lead}
+                <em>{page.emphasis}</em>
+              </>
             )}
-          </div>
-          <img src="/brand/journal.png" alt="" width="292" height="200" />
-        </section>
-      )}
+          </h1>
+          {(account || loading) && <p>{page.intro}</p>}
+        </div>
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -166,184 +161,259 @@ export function AccountWorkspace({ section }: { section: Section }) {
       {loading ? (
         <p>Loading…</p>
       ) : !account ? (
-        <div className="dashboard-grid">
-          <form
-            className="panel account-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (busy) return;
-              void action(async () => {
-                setNotice("");
-                if (legacy) {
-                  await client.post("/login", { username, password });
-                } else if (sentTo) {
-                  await emailAuthAPI.post("/verify", {
-                    email: sentTo, token: code, challenge: challenge.current, client: "web",
-                  });
-                } else {
-                  await sendCode(email.trim());
-                  return;
-                }
-                setPassword("");
-                resetCode();
-                await refresh();
-              });
-            }}
-          >
-            <h2>
-              {legacy
-                ? "Pilot sign-in"
-                : sentTo
-                  ? "Check your email"
-                  : "Continue with email"}
-            </h2>
-            {notice && <p role="status">{notice}</p>}
-            {legacy ? (
-              <>
-                <label>
-                  Pilot username
-                  <input
-                    required
-                    autoComplete="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Password
-                  <input
-                    required
-                    type="password"
-                    autoComplete="current-password"
-                    maxLength={128}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </label>
-              </>
-            ) : sentTo ? (
-              <>
-                <p>Enter the 6-digit code sent to {sentTo}.</p>
-                <label>
-                  Verification code
-                  <input
-                    autoFocus
-                    required
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
-                    value={code}
-                    onChange={(e) =>
-                      setCode(e.target.value.replace(/[^0-9]/g, ""))
-                    }
-                  />
-                </label>
-              </>
-            ) : (
-              <label>
-                Email
-                <input
-                  required
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </label>
-            )}
-            <button
-              className="primary"
-              disabled={busy || Boolean(sentTo && code.length !== 6)}
-            >
-              {legacy ? "Sign in" : sentTo ? "Verify code" : "Send code"}
-            </button>
-            {sentTo ? (
-              <>
-                <button
-                  type="button"
-                  className="textlink"
-                  disabled={busy}
-                  onClick={() =>
-                    void action(async () => {
-                      setNotice("");
-                      await sendCode(sentTo);
-                      setNotice("A new code was sent.");
-                    })
+        <>
+          <div className="signin-spread">
+            <form
+              className="panel account-form workspace-signin"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (busy) return;
+                void action(async () => {
+                  setNotice("");
+                  if (legacy) {
+                    await client.post("/login", { username, password });
+                  } else if (sentTo) {
+                    await emailAuthAPI.post("/verify", {
+                      email: sentTo,
+                      token: code,
+                      challenge: challenge.current,
+                      client: "web",
+                    });
+                  } else {
+                    await sendCode(email.trim());
+                    return;
                   }
-                >
-                  Resend code
-                </button>
+                  setPassword("");
+                  resetCode();
+                  await refresh();
+                });
+              }}
+            >
+              <h2>
+                {legacy
+                  ? "Pilot sign-in"
+                  : sentTo
+                    ? "Check your email"
+                    : "Continue with email"}
+              </h2>
+              {!legacy && !sentTo && (
+                <p className="signin-hint">
+                  We’ll email you a six-digit sign-in code.
+                </p>
+              )}
+              {notice && <p role="status">{notice}</p>}
+              {legacy ? (
+                <>
+                  <label>
+                    Pilot username
+                    <input
+                      required
+                      autoComplete="username"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Password
+                    <input
+                      required
+                      type="password"
+                      autoComplete="current-password"
+                      maxLength={128}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </label>
+                </>
+              ) : sentTo ? (
+                <>
+                  <p>Enter the 6-digit code sent to {sentTo}.</p>
+                  <label>
+                    Verification code
+                    <input
+                      autoFocus
+                      required
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      value={code}
+                      onChange={(e) =>
+                        setCode(e.target.value.replace(/[^0-9]/g, ""))
+                      }
+                    />
+                  </label>
+                </>
+              ) : (
+                <label>
+                  Email
+                  <input
+                    required
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </label>
+              )}
+              <button
+                className="primary"
+                disabled={busy || Boolean(sentTo && code.length !== 6)}
+              >
+                {legacy ? "Sign in" : sentTo ? "Verify code" : "Send code"}
+              </button>
+              {sentTo ? (
+                <>
+                  <button
+                    type="button"
+                    className="textlink"
+                    disabled={busy}
+                    onClick={() =>
+                      void action(async () => {
+                        setNotice("");
+                        await sendCode(sentTo);
+                        setNotice("A new code was sent.");
+                      })
+                    }
+                  >
+                    Resend code
+                  </button>
+                  <button
+                    type="button"
+                    className="textlink"
+                    disabled={busy}
+                    onClick={resetCode}
+                  >
+                    Use another email
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
                   className="textlink"
                   disabled={busy}
-                  onClick={resetCode}
+                  onClick={() => {
+                    resetCode();
+                    setPassword("");
+                    setLegacy(!legacy);
+                  }}
                 >
-                  Use another email
+                  {legacy
+                    ? "Use a Logos account"
+                    : "Use my existing pilot username"}
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="textlink"
-                disabled={busy}
-                onClick={() => {
-                  resetCode();
-                  setPassword("");
-                  setLegacy(!legacy);
-                }}
-              >
-                {legacy
-                  ? "Use a Logos account"
-                  : "Use my existing pilot username"}
-              </button>
-            )}
-          </form>
-          <ReportPreview />
-        </div>
+              )}
+            </form>
+            <div className="signin-journal">
+              <BookOpen size={23} aria-hidden="true" />
+              <blockquote>
+                The LORD is my shepherd; I shall not want.
+              </blockquote>
+              <p>Psalm 23:1 · KJV</p>
+              <img
+                src="/landing/keepsakes.webp"
+                width="1340"
+                height="432"
+                alt=""
+              />
+            </div>
+          </div>
+          <details className="panel public-report">
+            <summary>Preview a weekly report</summary>
+            <ReportPreview />
+          </details>
+        </>
       ) : section === "partners" ? (
         <AccountAgreements key={account.username} username={account.username} />
       ) : section === "privacy" ? (
-        <div className="dashboard-grid">
-          <ReportPreview />
-          <section className="panel">
-            <ShieldCheck className="accent" />
-            <h2>Consent & access</h2>
-            <p>
-              You can cancel an invitation or end an agreement at any time. Your
-              partner can decline or disconnect.
-            </p>
-            <Link className="textlink" href="/dashboard/partners">
-              Manage agreements →
-            </Link>
-          </section>
-        </div>
-      ) : section === "overview" ? (
         <>
-          <section className="device-shortcut">
-            <Smartphone size={21} />
-            <div>
-              <strong>Your devices</strong>
-              <small>{account.devices.some((device) => device.state === "paired") ? `${account.devices.filter((device) => device.state === "paired").length} connected` : "Sign in to Logos on your iPhone to connect it."}</small>
-            </div>
-            <Link href="/dashboard/devices" className="textlink">
-              Manage devices →
-            </Link>
+          <section className="panel permission-sheet">
+            <h2>Consent &amp; access</h2>
+            <dl>
+              <div>
+                <dt>Weekly reports</dt>
+                <dd>
+                  Once you both agree, a partner can see grouped counts of
+                  blocked adult-site requests. Site names stay out of the
+                  report.
+                </dd>
+              </div>
+              <div>
+                <dt>Check-in emails</dt>
+                <dd>
+                  You and your partner can each opt in to an email after a
+                  block. Either person can turn those emails off.
+                </dd>
+              </div>
+              <div>
+                <dt>Private check-ins</dt>
+                <dd>Your personal check-ins stay on your phone.</dd>
+              </div>
+              <div>
+                <dt>Partner access</dt>
+                <dd>
+                  You can end an agreement or cancel an invitation at any time.
+                  <Link className="textlink" href="/dashboard/partners">
+                    Manage agreements →
+                  </Link>
+                </dd>
+              </div>
+            </dl>
           </section>
-          <AccountAgreements
-            key={account.username}
-            username={account.username}
-          />
+          <details className="panel public-report">
+            <summary>Preview a weekly report</summary>
+            <ReportPreview />
+          </details>
         </>
+      ) : section === "overview" ? (
+        <AccountAgreements
+          key={account.username}
+          username={account.username}
+          overviewDevices={account.devices}
+        />
       ) : (
         <>
-          <p>
-            Sign in to Logos on your iPhone and it will appear here
-            automatically.
-          </p>
-          <details>
+          <section className="panel">
+            <div className="panelhead">
+              <h2>Enrolled devices</h2>
+              <button
+                className="textlink"
+                disabled={busy}
+                onClick={() => action(refresh)}
+              >
+                Refresh
+              </button>
+            </div>
+            {account.devices.length === 0 ? (
+              <div className="quiet-empty">
+                <Smartphone size={24} />
+                <h3>No devices yet</h3>
+                <small>Sign in to Logos on your phone to connect it.</small>
+              </div>
+            ) : (
+              <ul className="workspace-devices">
+                {account.devices.map((d) => (
+                  <DeviceRow key={d.id} device={d}>
+                    <button
+                      className="textlink"
+                      disabled={busy}
+                      onClick={() =>
+                        action(async () => {
+                          await client.delete("/devices/" + d.id);
+                          if (enrollment?.id === d.id) setEnrollment(null);
+                          await refresh();
+                        })
+                      }
+                    >
+                      Disconnect
+                    </button>
+                  </DeviceRow>
+                ))}
+              </ul>
+            )}
+          </section>
+          <details className="panel pairing-options">
             <summary>Connect an older or guest app</summary>
             <form
               className="panel account-form"
@@ -399,53 +469,6 @@ export function AccountWorkspace({ section }: { section: Section }) {
                 </section>
               )}
           </details>
-          <section className="panel">
-            <div className="panelhead">
-              <h2>Enrolled devices</h2>
-              <button
-                className="textlink"
-                disabled={busy}
-                onClick={() => action(refresh)}
-              >
-                Refresh
-              </button>
-            </div>
-            {account.devices.length === 0 ? (
-              <p>No devices enrolled.</p>
-            ) : (
-              account.devices.map((d) => (
-                <div key={d.id} className="device">
-                  <div>
-                    <strong>{d.name}</strong>
-                    <small>
-                      {d.state === "paired"
-                        ? d.lastCheck
-                          ? outcomes[d.lastCheck]
-                          : "Connected · waiting for a safe check"
-                        : d.state === "expired"
-                          ? "Pairing pass expired"
-                          : "Awaiting pairing"}
-                      {d.checkedAt &&
-                        " · " + new Date(d.checkedAt).toLocaleString()}
-                    </small>
-                  </div>
-                  <button
-                    className="textlink"
-                    disabled={busy}
-                    onClick={() =>
-                      action(async () => {
-                        await client.delete("/devices/" + d.id);
-                        if (enrollment?.id === d.id) setEnrollment(null);
-                        await refresh();
-                      })
-                    }
-                  >
-                    Disconnect
-                  </button>
-                </div>
-              ))
-            )}
-          </section>
         </>
       )}
     </WorkspaceShell>
