@@ -448,12 +448,14 @@ aside {
   gap: 14px;
 }
 .account-form label,
+.reporting-phone,
 dialog label {
   display: grid;
   gap: 6px;
   font-size: 14px;
 }
 .account-form input,
+.reporting-phone select,
 dialog input {
   border: 1px solid var(--line);
   background: var(--canvas);
@@ -608,6 +610,7 @@ dialog button.secondary + button {
     display: none;
   }
   .shell .account-form input:not([type="checkbox"]),
+  .shell .reporting-phone select,
   .shell dialog input:not([type="checkbox"]) {
     font-size: 16px;
   }

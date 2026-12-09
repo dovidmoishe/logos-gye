@@ -1,11 +1,19 @@
 "use client";
+
 import axios from "axios";
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CircleCheck } from "lucide-react";
 
 export function WaitlistForm() {
   const [state, setState] = useState<"idle" | "sending" | "joined">("idle");
   const [error, setError] = useState("");
+  const confirmation = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (state === "joined") confirmation.current?.focus();
+  }, [state]);
+
   async function join(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (state !== "idle") return;
@@ -27,34 +35,39 @@ export function WaitlistForm() {
       setState("idle");
     }
   }
-  if (state === "joined")
-    return (
-      <div id="waitlist-email" className="joined" role="status" tabIndex={-1}>
-        <CircleCheck /> You’re on the waitlist.
-      </div>
-    );
+
+  const joined = state === "joined";
   return (
-    <form onSubmit={join}>
-      <label htmlFor="waitlist-email">Email address</label>
-      <div className="entry">
-        <input
-          id="waitlist-email"
-          name="email"
-          type="email"
-          placeholder="Email address"
-          required
-          autoComplete="email"
-          maxLength={254}
-        />
-        <button disabled={state === "sending"}>
-          {state === "sending" ? "Joining…" : "Join the waitlist"}{" "}
-        </button>
+    <div>
+      <div
+        id={joined ? "waitlist-email" : undefined}
+        className={joined ? "joined" : undefined}
+        ref={confirmation}
+        role="status"
+        tabIndex={-1}
+      >
+        {joined && <><CircleCheck aria-hidden="true" /> You’re on the waitlist.</>}
       </div>
-      {error ? (
+      <form onSubmit={join} hidden={joined}>
+        <label htmlFor="waitlist-email">Email address</label>
+        <div className="entry">
+          <input
+            id={joined ? undefined : "waitlist-email"}
+            name="email"
+            type="email"
+            placeholder="Email address"
+            required
+            autoComplete="email"
+            maxLength={254}
+          />
+          <button aria-disabled={state === "sending"}>
+            {state === "sending" ? "Joining…" : "Join the waitlist"}
+          </button>
+        </div>
         <p role="alert">{error}</p>
-      ) : (
         <small>Get an email when Logos opens for iPhone and Android.</small>
-      )}
-    </form>
+      </form>
+      <p><Link href="/privacy">Privacy, support, and leaving the waitlist</Link></p>
+    </div>
   );
 }

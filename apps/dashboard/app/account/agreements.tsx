@@ -21,6 +21,9 @@ type Agreement = {
   id: string;
   owner: string;
   recipient: string;
+  reportingDeviceId: string | null;
+  reportingDeviceName: string | null;
+  needsRenewal: boolean;
   ownerAlerts: boolean;
   ownerGap: boolean;
   partnerGap: boolean;
@@ -58,7 +61,7 @@ function weeklySummary(report: WeeklyReport) {
     return `Grouped blocked requests observed: ${observed.groupedRequests}. ${coverage} Activity between observations is unknown.`;
   }
   if (report.status === "awaiting_first_week")
-    return "This is the first full week covered by your agreement.";
+    return "The first full calendar week after agreement is still in progress.";
   if (report.status === "unavailable")
     return "No report data is available for this week.";
   return "Grouped blocked requests: " + report.groupedRequests;
@@ -86,7 +89,7 @@ function WeekResult({
             {activity.status === "observed"
               ? "Grouped requests observed: " + activity.groupedRequests
               : activity.status === "awaiting_source"
-                ? "Activity reporting hasn’t been connected for this iPhone yet."
+                ? "Activity reporting hasn’t been connected for the designated phone yet."
                 : "Waiting for the first reported block."}
           </p>
         </>
@@ -109,16 +112,15 @@ export function ReportPreview() {
       </div>
       <h2>Weekly report</h2>
       <p>
-        Partners agree to see a weekly count of grouped, blocked adult-category
-        DNS requests.
+        Partners agree to see grouped, blocked adult-category DNS requests
+        observed on one designated phone during the week.
       </p>
       <div className="report-count">
-        <span>Grouped requests</span>
+        <span>Grouped requests observed</span>
         <strong>—</strong>
       </div>
       <small>
-        The pilot measures one enrolled iPhone for a full week. Requests can
-        come from background activity.
+        Activity between DNS observations is unknown. Background activity can generate requests.
       </small>
       <div className="scope-note">
         Partners see the weekly count. Both can also enable live counts and
@@ -131,9 +133,11 @@ export function ReportPreview() {
 export function AccountAgreements({
   username,
   overviewDevices,
+  devices,
 }: {
   username: string;
   overviewDevices?: Device[];
+  devices: Device[];
 }) {
   const [opened, setOpened] = useState<{
     id: string;
@@ -141,6 +145,8 @@ export function AccountAgreements({
     activity: LiveActivity;
   } | null>(null);
   const [rows, setRows] = useState<Agreement[]>([]);
+  const [deviceId, setDeviceId] = useState("");
+  const [returnDevice, setReturnDevice] = useState("");
   const [recipient, setRecipient] = useState("");
   const [consent, setConsent] = useState(false);
   const [confirmShare, setConfirmShare] = useState<string | null>(null);
@@ -177,8 +183,8 @@ export function AccountAgreements({
   useEffect(() => {
     void load();
   }, [load]);
-  async function respond(id: string, action: "accept" | "decline" | "revoke") {
-    if (await run(() => api.patch("/agreements/" + id, { action, scope }))) {
+  async function respond(id: string, action: "accept" | "decline" | "revoke", deviceId?: string | null) {
+    if (await run(() => api.patch("/agreements/" + id, { action, scope, deviceId }))) {
       setNotice(
         action === "accept"
           ? "Invitation accepted."
@@ -228,6 +234,22 @@ export function AccountAgreements({
     setOpened(null);
     setReportId(id === reportId ? null : id);
   }
+  const reportingPhones = devices.filter((device) => device.state === "paired");
+  function phonePicker(value: string, onChange: (id: string) => void) {
+    return (
+      <label className="reporting-phone">
+        Reporting phone
+        <select required value={value} onChange={(event) => onChange(event.target.value)}>
+          <option value="">Choose a connected phone</option>
+          {reportingPhones.map((device) => (
+            <option key={device.id} value={device.id}>
+              {device.name} · {device.id.slice(-6)}{device.checkedAt ? " · Checked " + new Date(device.checkedAt).toLocaleString() : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
   function agreement(row: Agreement) {
     const outgoing = row.owner === username;
     const reverse = current.find(
@@ -274,13 +296,27 @@ export function AccountAgreements({
           </span>
         </div>
         <small className="agreement-detail">{sharingDetail}</small>
+        {row.reportingDeviceName && (
+          <small className="agreement-detail">Reporting phone · {row.reportingDeviceName}</small>
+        )}
+        {row.needsRenewal && (row.status === "Connected" || row.status === "Pending") && (
+          <p className="agreement-detail">Send a new invitation to confirm the reporting phone and recipient.</p>
+        )}
         <div className="row-actions">
+          {outgoing && row.needsRenewal && (row.status === "Connected" || row.status === "Pending") && (
+            <button className="secondary" disabled={busy} onClick={() => {
+              setRecipient(row.recipient);
+              setDeviceId("");
+              setConsent(false);
+              setAdding(true);
+            }}>Renew invitation</button>
+          )}
           {row.status === "Pending" && !outgoing && (
             <>
               <button
                 className="primary"
-                disabled={busy}
-                onClick={() => respond(row.id, "accept")}
+                disabled={busy || row.needsRenewal}
+                onClick={() => respond(row.id, "accept", row.reportingDeviceId)}
               >
                 <Check size={15} /> Accept invitation
               </button>
@@ -321,7 +357,7 @@ export function AccountAgreements({
         {row.status === "Connected" && (
           <details className="sharing-settings">
             <summary>Sharing settings</summary>
-            {row.status === "Connected" && row.recipient.includes("@") && (
+            {row.status === "Connected" && !row.needsRenewal && row.recipient.includes("@") && (
               <div className="agreement-detail">
                 <label className="consent">
                   <input
@@ -354,7 +390,7 @@ export function AccountAgreements({
                   Protection-gap emails
                 </label>
                 <small>
-                  {outgoing && !row.ownerGap && "Enable this on the phone you want to monitor. "}
+                  {outgoing && !row.ownerGap && "Enable this on the designated reporting phone. "}
                   The phone checks DNS plus Screen Time access on iPhone or permission for selected app pauses on Android.
                   When both agree, the partner receives an email if a setting is off or after 48 hours without an update.
                   Offline phones and delayed background checks can miss updates.
@@ -368,22 +404,24 @@ export function AccountAgreements({
                     <>
                       <p>
                         Invite {row.owner} to see weekly blocked-request counts
-                        from your iPhone. Sharing starts when they accept.
+                        from the phone you choose. Sharing starts when they accept.
                       </p>
+                      {phonePicker(returnDevice, setReturnDevice)}
                       <div className="row-actions">
                         <button
                           className="primary"
-                          disabled={busy}
+                          disabled={busy || !returnDevice}
                           onClick={async () => {
                             if (
                               await run(() =>
                                 api.post(
                                   "/agreements/" + row.id + "/share-back",
-                                  { scope },
+                                  { scope, deviceId: returnDevice },
                                 ),
                               )
                             ) {
                               setConfirmShare(null);
+                              setReturnDevice("");
                               setNotice(
                                 "Invitation sent. Your partner can accept it in Logos.",
                               );
@@ -534,18 +572,20 @@ export function AccountAgreements({
                 className="account-form invite-form"
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (!consent || busy) return;
+                  if (!consent || busy || !deviceId) return;
                   if (
                     await run(() =>
                       api.post("/agreements", {
                         username: recipient.trim(),
                         scope,
+                        deviceId,
                       }),
                     )
                   ) {
                     setAdding(false);
                     setConsent(false);
                     setRecipient("");
+                    setDeviceId("");
                     setNotice(
                       "Invitation ready. Your partner can sign in to Logos to respond.",
                     );
@@ -563,6 +603,7 @@ export function AccountAgreements({
                       setAdding(false);
                       setConsent(false);
                       setRecipient("");
+                      setDeviceId("");
                     }}
                   >
                     <X size={16} />
@@ -581,6 +622,8 @@ export function AccountAgreements({
                     }}
                   />
                 </label>
+                {phonePicker(deviceId, (id) => { setDeviceId(id); setConsent(false); })}
+                {!reportingPhones.length && <small>Connect a phone in Logos before inviting a partner.</small>}
                 <small>
                   The invitation appears in their Logos account for seven days.
                   Email invitations link to Partners. Counts are visible after
@@ -589,7 +632,7 @@ export function AccountAgreements({
                 <details>
                   <summary>How reporting works</summary>
                   <small>
-                    On an iPhone using Logos DNS or an enrolled Gateway
+                    On a designated phone using Logos DNS or an enrolled Gateway
                     connection, Logos counts blocked requests. Logos groups
                     retries by domain and keeps the weekly total for 30 days.
                     Either person can end sharing and remove the stored totals.
@@ -601,12 +644,12 @@ export function AccountAgreements({
                     checked={consent}
                     onChange={(e) => setConsent(e.target.checked)}
                   />
-                  I agree to share weekly grouped counts from my reporting
-                  iPhone once they accept.
+                  I agree to share weekly grouped counts from the selected
+                  phone once they accept.
                 </label>
                 <button
                   className="primary"
-                  disabled={busy || !consent || !recipient.trim()}
+                  disabled={busy || !consent || !deviceId || !recipient.trim()}
                 >
                   Create invitation
                 </button>

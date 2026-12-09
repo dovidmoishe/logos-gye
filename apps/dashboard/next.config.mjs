@@ -6,7 +6,7 @@ export default {
     return [
       { source: "/welcome", destination: "/", permanent: true },
       { source: "/account", destination: "/dashboard/devices", permanent: true },
-      { source: "/:section(partners|devices|privacy)", destination: "/dashboard/:section", permanent: true },
+      { source: "/:section(partners|devices)", destination: "/dashboard/:section", permanent: true },
     ];
   },
   async rewrites() {

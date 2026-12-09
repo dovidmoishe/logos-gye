@@ -37,7 +37,7 @@ export function DeviceRow({
         <Smartphone size={18} />
       </span>
       <div className="device-info">
-        <strong>{device.name}</strong>
+        <strong>{device.name}{connected ? " · " + device.id.slice(-6) : ""}</strong>
         <small>{outcome}</small>
         {connected && device.checkedAt != null && (
           <time dateTime={new Date(device.checkedAt).toISOString()}>

@@ -772,16 +772,22 @@
 .tile.report {
   padding-bottom: 0;
 }
-.tile.report img {
-  display: block;
-  width: min(72%, 280px);
-  height: auto;
-  margin: auto auto -40%;
+.landingReportPreview {
+  align-self: center;
+  width: min(90%, 320px);
+  margin-top: auto;
+  padding: 20px;
   border: 6px solid #e8e2e7;
   border-radius: 34px 34px 0 0;
   border-bottom: 0;
+  background: var(--surface);
   box-shadow: 0 -20px 60px -30px #cdb3e966;
 }
+.landingReportPreview h4 { margin: 0 0 14px; font-size: 1.2rem; }
+.landingReportPreview p { margin: 8px 0; font-size: .9rem; color: var(--muted); }
+.landingReportPreview dl { margin: 0; padding: 12px 0; border-bottom: 1px solid #e8e2e7; }
+.landingReportPreview dl div { display: flex; justify-content: space-between; gap: 12px; }
+.landingReportPreview dd { margin: 0; font-weight: 700; }
 .tile.report { max-height: 560px; }
 
 .tile.lock {
@@ -921,7 +927,6 @@
   .tiles { grid-template-columns: minmax(0, 1fr); }
   .tiles .tile { grid-column: auto; min-height: 0; }
   .tile.report { max-height: 460px; }
-  .tile.report img { margin-bottom: -60%; }
   .steps ol, .faq { grid-template-columns: 1fr; }
   .steps li span { margin-bottom: 14px; }
   .faq { gap: 12px; }

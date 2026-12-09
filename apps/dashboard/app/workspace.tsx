@@ -38,7 +38,7 @@ const descriptions = {
   privacy: "Review report permissions and manage your demo data.",
 };
 const scope =
-  "Weekly grouped counts of blocked adult-category DNS requests. Domain names and coverage gaps stay private.";
+  "Weekly grouped counts of blocked adult-category DNS requests. Activity between observations is unknown. Domain names stay private.";
 type Modal = "invite" | "preview" | "agreement" | "recipient" | "clear" | null;
 
 export default function Dashboard({ section }: { section: Section }) {
@@ -239,7 +239,7 @@ export default function Dashboard({ section }: { section: Section }) {
               <section className="panel">
                 <h2>Verify a connection</h2>
                 <p>
-                  In the iPhone app, tap Run safe DNS check. Repeat after
+                  In Protection on your iPhone, test the website filter. Repeat after
                   switching between Wi-Fi and cellular. If the check fails,
                   confirm Logos is selected in DNS settings.
                 </p>
@@ -406,8 +406,8 @@ function SampleReport() {
   return (
     <div className="sample">
       <strong>Sample weekly report</strong>
-      <p>Nov 16–22 · 2 grouped blocked requests</p>
-      <small>DNS requests can include background activity.</small>
+      <p>Nov 16–22 · 2 grouped blocks observed</p>
+      <small>Activity between DNS observations is unknown. Requests can come from background activity.</small>
     </div>
   );
 }

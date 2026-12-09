@@ -70,8 +70,15 @@ export default function Landing() {
         </article>
 
         <article className="tile report" id="partners">
-          <header><Users /><h3>A weekly partner report</h3><p>Agree to share grouped counts. Site names stay private.</p></header>
-          <img src="/landing/weekly-report.webp" width="630" height="1368" alt="Sample weekly report showing grouped counts of blocked requests" loading="lazy" />
+          <header><Users /><h3>A weekly partner report</h3><p>Agree to share grouped counts observed on one phone during the week. Site names stay private.</p></header>
+          <div className="landingReportPreview">
+            <h4>Report preview</h4>
+            <p>Sample · Nov 16–22</p>
+            <dl>
+              <div><dt>Grouped blocks observed</dt><dd>2</dd></div>
+            </dl>
+            <p>Activity between DNS observations is unknown.</p>
+          </div>
         </article>
 
         <article className="tile lock">
@@ -104,6 +111,6 @@ export default function Landing() {
       <WaitlistForm />
     </section>
 
-    <footer className="landingFoot"><Wordmark /><a href="/dashboard">Open dashboard <ArrowUpRight size={15} /></a></footer>
+    <footer className="landingFoot"><Wordmark /><a href="/privacy">Privacy &amp; support</a><a href="/dashboard">Open dashboard <ArrowUpRight size={15} /></a></footer>
   </LandingMotion>;
 }

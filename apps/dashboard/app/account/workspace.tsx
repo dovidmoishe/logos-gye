@@ -325,7 +325,7 @@ export function AccountWorkspace({ section }: { section: Section }) {
           </details>
         </>
       ) : section === "partners" ? (
-        <AccountAgreements key={account.username} username={account.username} />
+        <AccountAgreements key={account.username} username={account.username} devices={account.devices} />
       ) : section === "privacy" ? (
         <>
           <section className="panel permission-sheet">
@@ -359,6 +359,10 @@ export function AccountWorkspace({ section }: { section: Section }) {
                   </Link>
                 </dd>
               </div>
+              <div>
+                <dt>Account deletion</dt>
+                <dd><Link className="textlink" href="/delete-account">Delete your Logos account</Link></dd>
+              </div>
             </dl>
           </section>
           <details className="panel public-report">
@@ -371,6 +375,7 @@ export function AccountWorkspace({ section }: { section: Section }) {
           key={account.username}
           username={account.username}
           overviewDevices={account.devices}
+          devices={account.devices}
         />
       ) : (
         <>
