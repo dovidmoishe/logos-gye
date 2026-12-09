@@ -42,8 +42,9 @@ internal class Protection(private val ui: ReaderActivity) {
         val panel = box()
         val mode = prefs.getString("dnsMode", "")
         val active = DnsTunnel.running
-        label(if (active) "Filter active" else "Filter off", 28, words)
-        label(if (active && mode == "account") "Logos DNS · eligible blocks can count under a partner agreement."
+        label(if (active) "Filter active" else if (!mode.isNullOrEmpty()) "Filter starting" else "Filter off", 28, words)
+        label(if (DnsTunnel.usingAccount) "Logos DNS · eligible blocks can count under a partner agreement."
+            else if (active && mode == "account") "Cloudflare for Families is active. Partner block counts are paused. Reconnect with Use Logos DNS."
             else if (active) "Cloudflare for Families filters adult and malware domains. Its blocks stay out of partner reports."
             else "Run a safe DNS check to see whether this connection blocks the test domain.", 17, panel).apply { textSize = 18.2f }
         divider(panel)
@@ -85,16 +86,29 @@ internal class Protection(private val ui: ReaderActivity) {
         }
         if (!active || mode != "family") listAction("Use family filter", controls) { prepare("family") }
         if (account.email != null) {
-            if (!active || mode != "account") listAction("Use Logos DNS", controls) { prepare("account") }
+            if (!DnsTunnel.usingAccount) listAction("Use Logos DNS", controls) { prepare("account") }
             listAction("Reconnect this phone", controls) { load({ account.connect(true) }) { notice("Phone connected to your account.") } }
         } else listAction("Sign in for account protection", controls) { signIn(Page.PROTECTION) }
-        if (active) listAction("Remove filter", controls) { confirm("Remove DNS protection?", "Android will resume its previous DNS settings.", "Remove") { stop(); refreshSoon() } }
+        if (!mode.isNullOrEmpty()) listAction("Remove filter", controls) {
+            if (DnsTunnel.alwaysOn) vpnSettings()
+            else confirm("Remove DNS protection?", "Android will resume its previous DNS settings. If Always-on VPN is enabled, turn it off in Android settings first.", "Remove") { stop(); refreshSoon() }
+        }
+        listAction("Always-on VPN settings", controls) { vpnSettings() }
+        label(if (DnsTunnel.lockdown) "Block connections without VPN is on. Turn it off in Android VPN settings to restore ordinary internet access."
+            else "For automatic restart, turn on Always-on VPN for Logos in Android settings. Leave Block connections without VPN off. Logos routes only DNS.", 14)
         label("A browser’s own secure DNS or another VPN can affect coverage.", 14)
+    }
+    private fun vpnSettings() = with(ui) {
+        confirm("Open Android VPN settings?", "Choose Logos and turn on Always-on VPN to restart protection after reboot. Leave Block connections without VPN off so websites and other apps can connect.", "Open settings") {
+            val settings = Intent(Settings.ACTION_VPN_SETTINGS)
+            if (settings.resolveActivity(packageManager) != null) startActivity(settings)
+            else startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+        }
     }
     private fun prepare(mode: String) = with(ui) {
         val provider = if (mode == "family") "Cloudflare for Families" else "Logos DNS"
         confirm("Enable $provider?", "Android will route system DNS queries to $provider over HTTPS. " +
-            (if (mode == "account") "Eligible blocks can contribute to agreed partner reports." else "This filter sends no partner reports."), "Continue") {
+            (if (mode == "account") "Eligible blocks can contribute to agreed partner reports. If sign-in expires, Cloudflare for Families keeps filtering and partner block counts pause." else "This filter sends no partner reports."), "Continue") {
             load({
                 val endpoint = if (mode == "account") {
                     val value = account.connect().optString("resolverURL")
@@ -121,12 +135,6 @@ internal class Protection(private val ui: ReaderActivity) {
         if (pendingFilter !in listOf("family", "account") || (pendingFilter == "account" && account.email == null)) return@with
         prefs.edit().putString("dnsMode", pendingFilter).apply()
         pendingFilter = ""; startForegroundService(service); refreshSoon()
-    }
-    fun returnToFamilyFilter() {
-        if (DnsTunnel.running && VpnService.prepare(ui) == null) {
-            ui.prefs.edit().putString("dnsMode", "family").apply()
-            ui.startForegroundService(service)
-        } else stop()
     }
     fun stop() { ui.prefs.edit().remove("dnsMode").apply(); ui.stopService(service) }
     private fun refreshSoon() { Handler(Looper.getMainLooper()).postDelayed({ if (!ui.isDestroyed && ui.page == Page.PROTECTION) ui.show(Page.PROTECTION) }, 700) }

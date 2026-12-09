@@ -71,8 +71,10 @@ class ReaderActivity : Activity() {
     }
     override fun onResume() {
         super.onResume()
+        DnsTunnel.onStateChanged = { if (page == Page.PROTECTION && !pending) show(page) }
         if (page == Page.PROTECTION || page == Page.SHIELD) show(page)
     }
+    override fun onPause() { DnsTunnel.onStateChanged = null; super.onPause() }
     override fun onDestroy() { jobs.shutdownNow(); super.onDestroy() }
 
     internal fun show(next: Page) {
@@ -274,9 +276,10 @@ class ReaderActivity : Activity() {
     }
     internal fun signIn(back: Page) { authReturn = back; email = ""; challenge = ""; show(Page.AUTH) }
     internal fun clearAccount() {
-        if (prefs.getString("dnsMode", "") == "account") protection.returnToFamilyFilter()
         account.vault.set("resolver", null)
         account.save(null)
+        if (prefs.getString("dnsMode", "") == "account" && android.net.VpnService.prepare(this) == null)
+            startForegroundService(Intent(this, DnsTunnel::class.java))
         reader.reset()
     }
     @Deprecated("Platform back callback")

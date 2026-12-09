@@ -3,6 +3,8 @@ package app.withlogos.reader
 import android.app.*
 import android.content.Intent
 import android.net.*
+import android.os.Build
+import android.os.Handler
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
@@ -95,62 +97,139 @@ internal object DnsPacket {
     }
 }
 
+internal data class ResolverChoice(val accountUrl: URL?, val expiresAt: Long = 0) {
+    fun usesAccount(now: Long) = accountUrl != null && now < expiresAt
+    fun endpoint(now: Long): URL = if (usesAccount(now)) requireNotNull(accountUrl) else family
+    companion object { val family = URL(familyDns) }
+}
+
+private fun resolverChoice(context: android.content.Context, mode: String?): ResolverChoice {
+    if (mode != "account") return ResolverChoice(null)
+    val account = Account(context)
+    val session = account.active ?: return ResolverChoice(null)
+    return ResolverChoice(account.vault.get("resolver")?.let(::URL), session.getLong("expires_at"))
+}
+
 class DnsTunnel : VpnService() {
     companion object {
         @Volatile internal var running = false
+            private set
+        @Volatile internal var usingAccount = false
+            private set
+        @Volatile private var service: DnsTunnel? = null
+        internal val lockdown get() = Build.VERSION.SDK_INT >= 29 && service?.isLockdownEnabled == true
+        internal val alwaysOn get() = Build.VERSION.SDK_INT >= 29 && service?.isAlwaysOn == true
+        internal var onStateChanged: (() -> Unit)? = null
+
         internal fun restore(context: android.content.Context) {
-            val mode = context.getSharedPreferences("logos", 0).getString("dnsMode", "")
-            if (!running && mode in listOf("family", "account") && prepare(context) == null) {
-                context.startForegroundService(Intent(context, DnsTunnel::class.java))
+            val prefs = context.getSharedPreferences("logos", 0)
+            if (running || prefs.getString("dnsMode", "") !in listOf("family", "account")) return
+            if (prepare(context) != null) {
+                prefs.edit().remove("dnsMode").apply()
+                return
             }
+            try { context.startForegroundService(Intent(context, DnsTunnel::class.java)) }
+            catch (_: IllegalStateException) { /* Android can defer background starts until the app opens. */ }
         }
     }
+    private val handler by lazy { Handler(mainLooper) }
+    private var retryDelay = 2000L
+    private val restart = Runnable { configure() }
+    private val prefs by lazy { getSharedPreferences("logos", 0) }
+    private val launch by lazy {
+        PendingIntent.getActivity(this, 2, Intent(this, ReaderActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+    }
+    @Volatile private var choice = ResolverChoice(null)
     @Volatile private var tun: ParcelFileDescriptor? = null
     private val upstream = ThreadPoolExecutor(4, 4, 0, TimeUnit.SECONDS, ArrayBlockingQueue(48),
         ThreadPoolExecutor.CallerRunsPolicy())
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val prefs = getSharedPreferences("logos", 0)
-        val mode = prefs.getString("dnsMode", "")
-        if (mode !in listOf("family", "account") || prepare(this) != null) { stopSelf(); return START_NOT_STICKY }
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("filter", "DNS protection", NotificationManager.IMPORTANCE_LOW))
-        val launch = PendingIntent.getActivity(this, 2, Intent(this, ReaderActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val n = Notification.Builder(this, "filter").setSmallIcon(R.drawable.notification_shield).setContentTitle("Logos protection")
-            .setContentText(if (mode == "family") "Cloudflare for Families" else "Logos DNS").setContentIntent(launch).setOngoing(true).build()
-        startForeground(80, n)
-        val result = runCatching {
-            val endpoint = if (mode == "family") URL(familyDns) else {
-                val account = Account(this)
-                check(account.active != null)
-                URL(requireNotNull(account.vault.get("resolver")))
-            }
-            val descriptor = requireNotNull(Builder().setSession("Logos DNS").setMtu(32767)
-                .addAddress("192.0.2.1", 32).addRoute("192.0.2.2", 32).addDnsServer("192.0.2.2")
-                .allowFamily(OsConstants.AF_INET6).setConfigureIntent(launch).establish())
-            tun?.close()
-            tun = descriptor
-            running = true
-            val expiry = if (mode == "account") Account(this).active?.getLong("expires_at") ?: 0L else Long.MAX_VALUE
-            Thread({ forward(descriptor, endpoint, expiry) }, "Logos DNS").start()
+        service = this
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel("filter", "DNS protection", NotificationManager.IMPORTANCE_LOW))
+        startForeground(80, notification("Starting DNS protection…"))
+        if (!prefs.contains("dnsMode") && (intent?.action == SERVICE_INTERFACE ||
+                (Build.VERSION.SDK_INT >= 29 && isAlwaysOn))) {
+            prefs.edit().putString("dnsMode", "family").apply()
         }
-        if (result.isFailure) { prefs.edit().remove("dnsMode").apply(); stopSelf(); return START_NOT_STICKY }
-        return START_STICKY
+        return if (configure()) START_STICKY else START_NOT_STICKY
     }
-    private fun forward(fd: ParcelFileDescriptor, endpoint: URL, expires: Long) {
+
+    private fun configure(): Boolean {
+        handler.removeCallbacks(restart)
+        val mode = prefs.getString("dnsMode", "")
+        if (mode !in listOf("account", "family")) { stopSelf(); return false }
+        if (prepare(this) != null) {
+            prefs.edit().remove("dnsMode").apply()
+            stopSelf()
+            return false
+        }
+        try {
+            val resolver = runCatching { resolverChoice(this, mode) }
+            choice = resolver.getOrDefault(ResolverChoice(null))
+            if (tun == null) {
+                val descriptor = requireNotNull(Builder().setSession("Logos DNS").setMtu(32767)
+                    .addAddress("192.0.2.1", 32).addRoute("192.0.2.2", 32).addDnsServer("192.0.2.2")
+                    .allowFamily(OsConstants.AF_INET6).setConfigureIntent(launch).establish())
+                tun = descriptor
+                Thread({ forward(descriptor) }, "Logos DNS").start()
+            }
+            if (resolver.isFailure) retry() else {
+                retryDelay = 2000L
+                updateStatus()
+            }
+        } catch (_: Exception) {
+            choice = ResolverChoice(null)
+            retry()
+        }
+        return true
+    }
+
+    private fun notification(detail: String) = Notification.Builder(this, "filter")
+        .setSmallIcon(R.drawable.notification_shield).setContentTitle("Logos protection")
+        .setContentText(detail).setContentIntent(launch).setOngoing(true).build()
+
+    private val refresh = Runnable { updateStatus() }
+    private fun updateStatus() {
+        handler.removeCallbacks(refresh)
+        val now = System.currentTimeMillis() / 1000
+        running = tun != null
+        usingAccount = running && choice.usesAccount(now)
+        val detail = when {
+            lockdown -> "Turn off Block connections without VPN in Android VPN settings."
+            !running -> "Waiting to restart DNS protection…"
+            usingAccount -> "Logos DNS"
+            prefs.getString("dnsMode", "") == "account" -> "Family filter active · partner block counts paused"
+            else -> "Cloudflare for Families"
+        }
+        getSystemService(NotificationManager::class.java).notify(80, notification(detail))
+        onStateChanged?.invoke()
+        if (usingAccount) handler.postDelayed(refresh, choice.expiresAt * 1000 - System.currentTimeMillis())
+    }
+
+    private fun retry() {
+        updateStatus()
+        handler.removeCallbacks(restart)
+        handler.postDelayed(restart, retryDelay)
+        retryDelay = (retryDelay * 2).coerceAtMost(60000)
+    }
+
+    private fun forward(fd: ParcelFileDescriptor) {
         val cm = getSystemService(ConnectivityManager::class.java)
         val input = FileInputStream(fd.fileDescriptor)
         val output = FileOutputStream(fd.fileDescriptor)
         val poll = StructPollfd().apply { this.fd = fd.fileDescriptor; events = OsConstants.POLLIN.toShort() }
         val buffer = ByteArray(32767)
         try {
-            while (tun === fd && System.currentTimeMillis() / 1000 < expires) {
+            while (tun === fd) {
                 if (Os.poll(arrayOf(poll), 750) == 0) continue
                 val n = input.read(buffer)
                 if (n <= 0) break
                 val packet = buffer.copyOf(n)
                 val query = DnsPacket.query(packet) ?: continue
                 upstream.execute {
-                    if (tun !== fd || System.currentTimeMillis() / 1000 >= expires) return@execute
+                    if (tun !== fd) return@execute
                     val local = DnsPacket.localDenial(query, getSharedPreferences("logos", 0).getStringSet("pauseSites", emptySet()).orEmpty())
                     val answer = local ?: runCatching {
                         val physical = cm.allNetworks.filter { net ->
@@ -161,7 +240,7 @@ class DnsTunnel : VpnService() {
                             (if (c?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true) 2 else 0) +
                                 (if (c?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) 1 else 0)
                         } ?: error("No upstream connection")
-                        dnsExchange(endpoint, query, physical).also { require(it.size <= buffer.size - 28) }
+                        dnsExchange(choice.endpoint(System.currentTimeMillis() / 1000), query, physical).also { require(it.size <= buffer.size - 28) }
                     }.getOrElse { DnsPacket.failure(query) }
                     synchronized(output) { if (tun === fd) runCatching { output.write(DnsPacket.response(packet, answer)) } }
                 }
@@ -169,20 +248,25 @@ class DnsTunnel : VpnService() {
         } catch (_: Exception) {
             // Closing the tunnel wakes its reader on stop or network replacement.
         } finally {
-            runOnUiThreadIfCurrent(fd)
+            handler.post {
+                if (tun === fd) { tun = null; fd.close(); retry() }
+            }
         }
     }
-    private fun runOnUiThreadIfCurrent(fd: ParcelFileDescriptor) {
-        android.os.Handler(mainLooper).post { if (tun === fd) stopSelf() }
+    override fun onRevoke() {
+        handler.post { prefs.edit().remove("dnsMode").apply(); stopSelf() }
     }
-    override fun onRevoke() { getSharedPreferences("logos", 0).edit().remove("dnsMode").apply(); stopSelf() }
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         running = false
+        usingAccount = false
+        service = null
         val old = tun
         tun = null
         old?.close()
         upstream.shutdownNow()
         stopForeground(STOP_FOREGROUND_REMOVE)
+        onStateChanged?.invoke()
         super.onDestroy()
     }
 }

@@ -21,7 +21,7 @@
         <!-- The prepared VPN qualifies for systemExempted independently of exact-alarm permissions. -->
         <service tools:ignore="ForegroundServicePermission" android:name=".DnsTunnel" android:foregroundServiceType="systemExempted" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="true">
             <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
-            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="false"/>
+            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="true"/>
         </service>
         <service android:name=".PauseService" android:label="@string/shield_name" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>

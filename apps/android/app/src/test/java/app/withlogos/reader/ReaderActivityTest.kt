@@ -75,6 +75,39 @@ class ReaderActivityTest {
         packet[6] = 0x20
         assertNull(DnsPacket.query(packet))
     }
+    @org.robolectric.annotation.Implements(android.net.VpnService.Builder::class)
+    class UnavailableVpnBuilder {
+        @Suppress("UNUSED_PARAMETER")
+        @org.robolectric.annotation.Implementation
+        fun setSession(label: String): android.net.VpnService.Builder =
+            throw IllegalStateException("Android cannot establish a VPN right now")
+    }
+
+    @Config(shadows = [UnavailableVpnBuilder::class])
+    @Test fun temporaryTunnelStartupFailureRetainsTheChosenFilterForRetry() {
+        val controller = Robolectric.buildService(DnsTunnel::class.java).create()
+        val service = controller.get()
+        val prefs = service.getSharedPreferences("logos", 0)
+        prefs.edit().putString("dnsMode", "family").commit()
+        org.robolectric.shadows.ShadowVpnService.setPrepareResult(null)
+        try {
+            assertEquals(android.app.Service.START_STICKY, service.onStartCommand(null, 0, 1))
+            assertFalse(DnsTunnel.running)
+            assertEquals("family", prefs.getString("dnsMode", null))
+            org.robolectric.shadows.ShadowVpnService.setPrepareResult(android.content.Intent())
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+            assertFalse(prefs.contains("dnsMode"))
+        } finally { controller.destroy() }
+    }
+
+    @Test fun expiredAccountUsesFamilyResolverOnTheNextQuery() {
+        val url = java.net.URL("https://example.test/installation")
+        val choice = ResolverChoice(url, 100)
+        assertSame(url, choice.endpoint(99))
+        assertEquals(familyDns, choice.endpoint(100).toString())
+        assertEquals(familyDns, ResolverChoice(null).endpoint(99).toString())
+    }
+
     @Test fun shieldMatchesOnlyChosenDomainsAndTheirSubdomains() {
         fun query(name: String) = byteArrayOf(0, 7, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0) +
             name.split('.').flatMap { listOf(it.length.toByte()) + it.toByteArray().toList() }.toByteArray() + byteArrayOf(0, 0, 1, 0, 1)
