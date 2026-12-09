@@ -1,0 +1,11 @@
+[Unit]
+Description=Email the Logos operator about a backup failure (%i)
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/logos/infra/production
+EnvironmentFile=/etc/logos/backup.env
+Environment=LOGOS_BACKUP_ALERT_KIND=%i
+ExecStart=/bin/sh -c 'docker compose --env-file .env --env-file images.env exec -T -e LOGOS_BACKUP_ALERT_TO -e LOGOS_BACKUP_ALERT_KIND api node < backup-alert.cjs'
+TimeoutStartSec=45

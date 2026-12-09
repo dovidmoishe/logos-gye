@@ -47,7 +47,8 @@ Before inviting users, request and redeem a code for a controlled mailbox. Then 
 1. Install `age` and `rclone` on the host. Generate an age key on the recovery machine. Save its identity and the DNS resolver secret in the recovery vault. Copy only the age public recipient to the backup host.
 2. Create a restricted rclone configuration for an off-host object store and protect the file with mode 600. Give the backup credentials permission to write and read backups for verification. Use object lifecycle rules to expire encrypted archives after seven days. Set `LOGOS_BACKUP_RECIPIENT`, `LOGOS_BACKUP_REMOTE` and `RCLONE_CONFIG` in the root-only `/etc/logos/backup.env`. For example, the remote can be `logos-archive:logos-production/database`.
 3. Create a daily heartbeat in the team's external monitor with a 26-hour deadline. Store its private HTTPS success URL as `LOGOS_BACKUP_HEARTBEAT_URL` in `/etc/logos/backup.env`. Run `systemctl daemon-reload` and enable `logos-backup.timer` with `--now`. Run `systemctl start logos-backup.service` and check its journal. The script sends the heartbeat after reading the encrypted backup back from the remote and comparing every byte. Confirm the monitor received it and that a missed heartbeat alerts the on-call operator. A rejected heartbeat marks the job failed and preserves the verified backup. Remove legacy plaintext backups after verifying the remote backup and the restore below.
-4. On the recovery machine, download an encrypted backup to a private working directory. Restore it into an empty disposable PostgreSQL database with pgvector available. Use the real recovery identity and record the result before launching.
+4. For immediate failure notifications, set `LOGOS_BACKUP_ALERT_TO` to the monitored operator inbox in `/etc/logos/backup.env`. Install `logos-backup-alert@.service` alongside the backup unit and `backup-alert.cjs` in the production directory. Reload systemd. To test the notification, run `systemd-run --collect --unit=logos-backup-alert-drill --property=OnFailure=logos-backup-alert@drill.service /usr/bin/false`. Confirm the labeled test email arrives. This alert uses the running API container's mail transport. The external heartbeat covers a host or mail outage.
+5. On the recovery machine, download an encrypted backup to a private working directory. Restore it into an empty disposable PostgreSQL database with pgvector available. Use the real recovery identity and record the result before launching.
 
    ```sh
    set -o pipefail
@@ -60,7 +61,7 @@ Before inviting users, request and redeem a code for a controlled mailbox. Then 
              (select count(*) from waitlist) as waitlist;'
    ```
 
-5. Compare the recovered rows with the expected snapshot. Restore the resolver secret to the recovered environment before testing DNS. Process removals and reconcile completed waitlist campaigns before sending email from the recovered environment. Remove the disposable database and downloaded archive when the drill is complete.
+6. Compare the recovered rows with the expected snapshot. Restore the resolver secret to the recovered environment before testing DNS. Process removals and reconcile completed waitlist campaigns before sending email from the recovered environment. Remove the disposable database and downloaded archive when the drill is complete.
 
 ### Account deletion
 

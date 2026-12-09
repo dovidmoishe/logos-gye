@@ -1,6 +1,7 @@
 [Unit]
 Description=Back up the Logos production database
 After=docker.service
+OnFailure=logos-backup-alert@backup.service
 [Service]
 Type=oneshot
 EnvironmentFile=/etc/logos/backup.env
