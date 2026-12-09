@@ -256,6 +256,7 @@ internal fun ReaderActivity.auth() {
         label(it)
         button("Sign out") {
             val old = account.token
+            ProtectionCheckIn.stop(this)
             clearAccount()
             later { Api.request("auth/logout", JSONObject(), old) }
             show(Page.HOME)
@@ -299,7 +300,11 @@ internal fun ReaderActivity.auth() {
             if (!code.matches(Regex("(?:[0-9]{6}|[0-9]{8})"))) { notice("Enter the full code from your email."); return@button }
             val payload = fields("email" to email, "challenge" to challenge, "token" to code)
             load({ Api.request("auth/verify", payload) as JSONObject }) {
-                account.save(it); reader.reset(); challenge = ""
+                account.save(it)
+                ProtectionCheckIn.stop(this)
+                val installation = account.installation()
+                if (account.vault.get("gapToken.$installation") != null) ProtectionCheckIn.activate(this, installation)
+                reader.reset(); challenge = ""
                 prefs.edit().putBoolean("accountPending", false).apply()
                 later { account.connect() }; show(authReturn)
             }

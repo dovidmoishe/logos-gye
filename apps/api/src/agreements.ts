@@ -128,7 +128,7 @@ export class Agreements {
           select 1 from devices where owner=${user.id} and (installation_id is not null or credential_digest is not null)
           order by id limit 1 for share
         `);
-        if (!device.rowCount) throw new BadRequestException("Connect your iPhone before sharing your report.");
+        if (!device.rowCount) throw new BadRequestException("Connect your phone before sharing your report.");
       }
       const [recent] = await tx
         .select({ count: sql<number>`count(*)::int` })
@@ -231,11 +231,11 @@ export class Agreements {
       if (owner && enabled) {
         if (typeof installation !== "string" || typeof token !== "string" ||
             !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(token))
-          throw new BadRequestException("Enable gap emails on the iPhone you want to monitor.");
+          throw new BadRequestException("Enable gap emails on the phone you want to monitor.");
         const [device] = await tx.update(devices).set({ protectionDigest: digest(token) })
           .where(and(eq(devices.owner, user.id), eq(devices.installationId, installation)))
           .returning({id: devices.id});
-        if (!device) throw new NotFoundException("Connect this iPhone first.");
+        if (!device) throw new NotFoundException("Connect this phone first.");
         gapDevice = device.id;
       }
       await tx.update(agreements).set({ [field]: enabled ? Date.now() : null,

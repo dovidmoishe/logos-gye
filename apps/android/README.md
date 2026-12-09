@@ -15,11 +15,13 @@ The regular pilot uses `app.withlogos.mobile` and the production Logos API. Andr
 | Read | Guest discoveries, personalized feed, reading topics, chapter view, likes, saved verses, sharing and offline Psalm 23. Android Keystore protects the session. |
 | Protection | Approve a DNS-only VPN to use Cloudflare for Families or the account-linked Logos resolver. Run the safe connection check from this screen. If sign-in expires, Cloudflare for Families takes over. Choose Use Logos DNS after signing in again to resume partner block counts. |
 | Shield | Select installed apps or Android app categories and enable Logos app pause in Accessibility settings. The service receives window-state changes for the selected packages and cannot read screen contents. Selected domains and their subdomains can also be blocked locally while the DNS filter is active. |
-| Accountability | Connect the phone automatically on sign-in, invite or respond to partners, choose check-in emails, share back, view agreed reports and revoke access. Guest pairing passes support an existing dashboard device. |
+| Accountability | Connect the phone automatically on sign-in, invite or respond to partners, choose block emails and protection-gap emails separately, share back, view agreed reports and revoke access. Guest pairing passes support an existing dashboard device. |
 
 Android reserves the VPN slot for one service. Logos routes the system’s UDP DNS queries to a virtual nameserver and forwards them over HTTPS. The pilot handles A and AAAA lookups. TCP-only DNS clients need separate compatibility testing. Other IP traffic uses its existing route. A browser using a separate resolver can bypass device DNS. The custom pause screen applies to selected apps. Blocked HTTPS websites show the browser’s error screen. Background limits can delay the Sunday notification.
 
 In **Protection → Always-on VPN settings**, choose Logos and enable **Always-on VPN**. Leave **Block connections without VPN** off. Android can block ordinary internet traffic under that setting because only DNS uses the Logos tunnel.
+
+Under **Protection → Accountability partner**, either person can opt into or withdraw from protection-gap emails for a connected agreement. The owner enables them on the phone to monitor. After both agree, the phone reports whether DNS and any selected app pauses are enabled. A confirmed disabled setting can trigger an email. After 48 hours without an update, the status is unknown. Android schedules background checks roughly every six hours when connected and can delay them.
 
 ## Test against a local API
 

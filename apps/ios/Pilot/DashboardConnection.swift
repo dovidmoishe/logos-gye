@@ -205,7 +205,7 @@ struct PartnerInformation: View {
                                     }, set: { enabled in
                                         Task { _ = await update { try await account.setGapAlerts(for: row, enabled: enabled) } }
                                     }))
-                                    Text("When both agree, the selected iPhone checks in with Logos. The partner gets an email if Logos DNS or Screen Time access is off, or if 48 hours pass without an update. iOS may delay background checks. Browsing activity stays private.")
+                                    Text("When both agree, the partner gets an email if the selected phone reports a protection setting is off, or after 48 hours without an update. iPhone checks DNS and Screen Time access. Android checks DNS and permission for selected app pauses. Offline phones can miss updates.")
                                         .font(.footnote)
                                     if row.ownerGap == true || row.partnerGap == true {
                                         Text(row.ownerGap == true && row.partnerGap == true ? "Both agreed to gap emails." : "Waiting for the other person to agree.").font(.footnote)

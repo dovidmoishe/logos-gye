@@ -126,6 +126,7 @@ class DnsTunnel : VpnService() {
             if (running || prefs.getString("dnsMode", "") !in listOf("family", "account")) return
             if (prepare(context) != null) {
                 prefs.edit().remove("dnsMode").apply()
+                ProtectionCheckIn.changed(context)
                 return
             }
             try { context.startForegroundService(Intent(context, DnsTunnel::class.java)) }
@@ -205,6 +206,7 @@ class DnsTunnel : VpnService() {
         }
         getSystemService(NotificationManager::class.java).notify(80, notification(detail))
         onStateChanged?.invoke()
+        ProtectionCheckIn.changed(this)
         if (usingAccount) handler.postDelayed(refresh, choice.expiresAt * 1000 - System.currentTimeMillis())
     }
 
@@ -267,6 +269,7 @@ class DnsTunnel : VpnService() {
         upstream.shutdownNow()
         stopForeground(STOP_FOREGROUND_REMOVE)
         onStateChanged?.invoke()
+        ProtectionCheckIn.changed(this)
         super.onDestroy()
     }
 }

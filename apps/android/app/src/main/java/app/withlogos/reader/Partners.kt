@@ -100,6 +100,28 @@ internal class Partners(private val ui: ReaderActivity) {
                 val enabled = item.optBoolean(if (outgoing) "ownerAlerts" else "partnerAlerts")
                 label("When both agree, your partner can receive at most one check-in email per hour.", 14, panel)
                 button("Check-in emails · " + if (enabled) "On" else "Off", panel) { change("$path/alerts", fields("enabled" to !enabled)) }
+                val gap = item.optBoolean(if (outgoing) "ownerGap" else "partnerGap")
+                val both = item.optBoolean("ownerGap") && item.optBoolean("partnerGap")
+                label(if (both) "Both agreed to protection-gap emails." else "Protection-gap emails need both people’s agreement.", 14, panel)
+                label(if (outgoing) "This phone checks DNS and, if you selected apps or categories, the app pause permission. Your partner can receive an email when a setting is off or after 48 hours without an update. An offline phone can miss a check."
+                    else "Receive an email if the agreed phone reports a protection setting is off, or if its status is unknown for 48 hours.", 14, panel)
+                button("Protection-gap emails · " + if (gap) "On" else "Off", panel) {
+                    load({
+                        val body = fields("enabled" to !gap)
+                        val installation = account.installation()
+                        if (outgoing && !gap) {
+                            account.connect()
+                            body.put("installation", installation)
+                            body.put("token", ProtectionCheckIn.token(account, installation))
+                        }
+                        account.request("$path/protection-gaps", body, "PATCH")
+                        if (outgoing && !gap) runOnUiThread {
+                            if (account.active != null && account.installation() == installation)
+                                ProtectionCheckIn.activate(applicationContext, installation)
+                        }
+                        else if (outgoing) ProtectionCheckIn.changed(applicationContext)
+                    }) { show(Page.PARTNERS) }
+                }
             }
             button("View weekly report", panel) { selected = path; show(Page.REPORT) }
             button("Revoke access", panel) { confirm("End sharing?", "This ends this agreement and removes its stored totals.", "Revoke") { respond("revoke") } }

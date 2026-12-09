@@ -1,14 +1,12 @@
 package app.withlogos.reader
 
 import android.app.AlertDialog
-import android.content.ComponentName
 import android.content.Intent
 import android.net.VpnService
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
-import android.view.accessibility.AccessibilityManager
 import org.json.JSONObject
 import java.net.InetAddress
 import java.net.URI
@@ -141,9 +139,7 @@ internal class Protection(private val ui: ReaderActivity) {
 
     fun shield(): Unit = with(ui) {
         title("Shield")
-        val enabled = getSystemService(AccessibilityManager::class.java).getEnabledAccessibilityServiceList(-1).any {
-            ComponentName.unflattenFromString(it.id)?.className == PauseService::class.java.name
-        }
+        val enabled = appPauseEnabled(this)
         val chosen = prefs.getStringSet("pauseApps", emptySet()).orEmpty()
         label("App pause", 22)
         label("Show a Logos pause screen when a selected app opens. Logos uses Android Accessibility to match the app name on this phone. Screen contents are never read or sent.")
@@ -156,7 +152,7 @@ internal class Protection(private val ui: ReaderActivity) {
         val categories = prefs.getStringSet("pauseCategories", emptySet()).orEmpty()
         button("Choose app categories · ${categories.size}") { categoryPicker() }
         if (chosen.isNotEmpty() || categories.isNotEmpty()) button("Clear app selections") {
-            prefs.edit().remove("pauseApps").remove("pauseCategories").apply(); show(page)
+            prefs.edit().remove("pauseApps").remove("pauseCategories").apply(); ProtectionCheckIn.changed(this); show(page)
         }
         label("Website shield", 22)
         label("Block additional domains on this phone while a Logos DNS filter is active. Android browsers show a connection error for blocked HTTPS sites.")
@@ -178,7 +174,7 @@ internal class Protection(private val ui: ReaderActivity) {
                 val pkg = apps[i].activityInfo.packageName
                 if (yes) selected.add(pkg) else selected.remove(pkg)
             }.setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
-                prefs.edit().putStringSet("pauseApps", selected).apply(); show(page)
+                prefs.edit().putStringSet("pauseApps", selected).apply(); ProtectionCheckIn.changed(this); show(page)
             }.show()
     }
     private fun categoryPicker(): Unit = with(ui) {
@@ -190,7 +186,7 @@ internal class Protection(private val ui: ReaderActivity) {
             .setMultiChoiceItems(categories.map { it.second }.toTypedArray(), categories.map { it.first in selected }.toBooleanArray()) { _, i, checked ->
                 if (checked) selected.add(categories[i].first) else selected.remove(categories[i].first)
             }.setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
-                prefs.edit().putStringSet("pauseCategories", selected).apply(); show(page)
+                prefs.edit().putStringSet("pauseCategories", selected).apply(); ProtectionCheckIn.changed(this); show(page)
             }.show()
     }
     fun pair(): Unit = with(ui) {

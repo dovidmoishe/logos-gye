@@ -72,6 +72,7 @@ class ReaderActivity : Activity() {
     override fun onResume() {
         super.onResume()
         DnsTunnel.onStateChanged = { if (page == Page.PROTECTION && !pending) show(page) }
+        ProtectionCheckIn.changed(this)
         if (page == Page.PROTECTION || page == Page.SHIELD) show(page)
     }
     override fun onPause() { DnsTunnel.onStateChanged = null; super.onPause() }

@@ -3,8 +3,8 @@ import nodemailer from "nodemailer";
 type Message = { to: string; subject: string; text: string; html: string; messageId: string };
 
 const notifications = {
-  "protection-unknown": ["Your partner’s iPhone hasn’t checked in", "Logos has gone 48 hours without a protection update from the agreed iPhone. It may be offline or background refresh may be delayed. Its protection status is unknown."],
-  "protection-off": ["A protection setting was off", "Your partner’s iPhone reported that Logos DNS or Screen Time access was off during a protection check. The setting may have changed since then."],
+  "protection-unknown": ["Your partner’s phone hasn’t checked in", "Logos has gone 48 hours without a protection update from the agreed phone. It may be offline or background refresh may be delayed. Its protection status is unknown."],
+  "protection-off": ["A protection setting was off", "Your partner’s phone reported that a monitored protection setting was off during its last check. The setting may have changed since then."],
   invitation: ["You have a Logos invitation", "Sign in with this email address to review your invitation."],
   "check-in": ["Could you check in?", "You and your Logos partner asked for a heads-up after a filter block. A quick, kind message might help. Sign in to see your agreement."],
   weekly: ["Your Logos weekly report is ready", "Sign in to view your weekly report."],

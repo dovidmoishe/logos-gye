@@ -134,7 +134,7 @@ test("automatic device ownership, mutual support alerts and grouped live counts"
     groupedRequests: null,
   });
   assert.equal((await agreements.list(partner))[0].canShareBack, false);
-  await assert.rejects(agreements.shareBack(partner, agreement.id, reportScope), /Connect your iPhone/);
+  await assert.rejects(agreements.shareBack(partner, agreement.id, reportScope), /Connect your phone/);
   await service.connectInstallation(partner.id, randomUUID(), true, null);
   assert.equal((await agreements.list(partner))[0].canShareBack, true);
   await assert.rejects(agreements.shareBack(owner, agreement.id, reportScope), /unavailable/);

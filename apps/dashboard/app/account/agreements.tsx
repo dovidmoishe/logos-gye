@@ -354,9 +354,10 @@ export function AccountAgreements({
                   Protection-gap emails
                 </label>
                 <small>
-                  {outgoing && !row.ownerGap && "Enable this on the iPhone you want to monitor. "}
-                  When both agree, the partner receives an email if Logos DNS or Screen Time access is off,
-                  or after 48 hours without an update. An offline phone or delayed background refresh can cause a missed update.
+                  {outgoing && !row.ownerGap && "Enable this on the phone you want to monitor. "}
+                  The phone checks DNS plus Screen Time access on iPhone or permission for selected app pauses on Android.
+                  When both agree, the partner receives an email if a setting is off or after 48 hours without an update.
+                  Offline phones and delayed background checks can miss updates.
                 </small>
               </div>
             )}

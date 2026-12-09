@@ -23,7 +23,7 @@ test("gap emails require mutual device-specific consent, distinguish missing upd
   for (const user of [owner, partner]) await db.pool.query(
     "insert into accounts(id,username,password_hash) values ($1,$2,'fixture')", [user.id,user.username]);
   const installation = randomUUID(), token = randomUUID();
-  await service.connectInstallation(owner.id, installation, true, null);
+  await service.connectInstallation(owner.id, installation, true, null, "android");
   const [row] = await agreements.invite(owner, partner.username, reportScope);
   await agreements.respond(partner, row.id, "accept", reportScope);
   const base = (await app.getUrl()) + "/api/device/protection";

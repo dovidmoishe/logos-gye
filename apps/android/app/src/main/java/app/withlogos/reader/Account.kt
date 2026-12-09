@@ -53,14 +53,16 @@ internal object Api {
 
 internal class Vault(context: Context) {
     private val prefs = context.getSharedPreferences("private-values", Context.MODE_PRIVATE)
-    private fun key(): SecretKey {
-        val alias = "logos.local.v1"
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(alias, null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
-            init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
-        }.generateKey()
+    private companion object {
+        @Synchronized fun key(): SecretKey {
+            val alias = "logos.local.v1"
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            (store.getKey(alias, null) as? SecretKey)?.let { return it }
+            return KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
+                init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+            }.generateKey()
+        }
     }
     fun get(name: String): String? {
         return try {
@@ -105,7 +107,7 @@ internal class Account(context: Context) {
     }
     fun request(path: String, body: JSONObject? = null, method: String = if (body == null) "GET" else "POST") =
         Api.request(path, body, token, method)
-    fun installation(): String {
+    @Synchronized fun installation(): String {
         val key = "installation.$owner"
         return prefs.getString(key, null) ?: UUID.randomUUID().toString().also { prefs.edit().putString(key, it).apply() }
     }

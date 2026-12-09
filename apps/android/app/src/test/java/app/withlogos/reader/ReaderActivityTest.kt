@@ -108,6 +108,14 @@ class ReaderActivityTest {
         assertEquals(familyDns, ResolverChoice(null).endpoint(99).toString())
     }
 
+    @Test fun protectionChecksDistinguishDisabledSettingsFromRestartingDns() {
+        assertEquals("on", ProtectionCheckIn.status(true, true, false, false))
+        assertEquals("off", ProtectionCheckIn.status(true, true, true, false))
+        assertEquals("on", ProtectionCheckIn.status(true, true, true, true))
+        assertEquals("off", ProtectionCheckIn.status(false, false, false, false))
+        assertNull(ProtectionCheckIn.status(true, false, false, false))
+    }
+
     @Test fun shieldMatchesOnlyChosenDomainsAndTheirSubdomains() {
         fun query(name: String) = byteArrayOf(0, 7, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0) +
             name.split('.').flatMap { listOf(it.length.toByte()) + it.toByteArray().toList() }.toByteArray() + byteArrayOf(0, 0, 1, 0, 1)
