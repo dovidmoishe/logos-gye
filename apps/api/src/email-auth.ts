@@ -6,6 +6,8 @@ import {
   HttpException,
   HttpCode,
   Injectable,
+  Logger,
+  NotFoundException,
   Post,
   Req,
   Res,
@@ -15,11 +17,11 @@ import {
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { sql, lt } from "drizzle-orm";
 import type { Request, Response } from "express";
-import { Senviok } from "senviok";
-import { digest, sessionCookie, sessionLifetime } from "./session";
+import { digest, legacyResolverSession, sessionCookie, sessionLifetime } from "./session";
 import { Database } from "./db/connection";
 import { loginChallenges, sessions } from "./db/schema";
 import { partnerEmailTransport } from "./reporting/partner-email";
+import { MailHealth } from "./reporting/mail-health";
 
 const minute = 60_000;
 function normalizeEmail(value: unknown) {
@@ -38,6 +40,8 @@ const invalidCode = () =>
 
 @Injectable()
 export class SignInMail {
+  constructor(private readonly health: MailHealth) {}
+
   async send(email: string, code: string) {
     const from = process.env.PARTNER_MAIL_FROM;
     const key = process.env.SENVIOK_API_KEY;
@@ -53,32 +57,18 @@ export class SignInMail {
     };
     try {
       if (!from) throw Error();
-      if (key) {
-        const pending = new Senviok(key).emails.send({ from, ...message });
-        const timeout = setTimeout(() => pending.cancel(), 10_000);
-        try {
-          await pending;
-        } finally {
-          clearTimeout(timeout);
-        }
-      } else {
-        const transport = partnerEmailTransport(
-          from,
-          undefined,
-          process.env.PARTNER_SMTP_URL,
-        );
-        if (!transport) throw Error();
-        try {
-          await transport.send({
-            ...message,
-            messageId: randomBytes(16).toString("hex") + "@withlogos.app",
-          });
-        } finally {
-          transport.close();
-        }
+      const transport = partnerEmailTransport(from, key, process.env.PARTNER_SMTP_URL);
+      if (!transport) throw Error();
+      try {
+        await this.health.send(() => transport.send({
+          ...message,
+          messageId: randomBytes(16).toString("hex") + "@withlogos.app",
+        }));
+      } finally {
+        transport.close();
       }
     } catch {
-      // Provider errors may include the full message. Never log the OTP.
+      Logger.warn("Sign-in email delivery failed.", SignInMail.name);
       throw new ServiceUnavailableException(
         "Email delivery is unavailable. Please try again shortly.",
       );
@@ -114,18 +104,18 @@ export class EmailAuthController {
     const now = Date.now();
     await this.clearExpired(now);
     const hourAgo = now - 60 * minute;
-    const result = await this.database.pool.query(
-      `
+    const result = await this.database.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"login:" + email}, 0))`);
+      return tx.execute(sql`
       insert into login_challenges(email,challenge_hash,code_hash,sent_at,window_start,sends,attempts)
-      values ($1,$2,$3,$4,$4,1,0)
+      values (${email},${challengeHash},${codeHash},${now},${now},1,0)
       on conflict (email) do update set challenge_hash=excluded.challenge_hash, code_hash=excluded.code_hash,
         sent_at=excluded.sent_at, attempts=0,
-        sends=case when login_challenges.window_start <= $5 then 1 else login_challenges.sends+1 end,
-        window_start=case when login_challenges.window_start <= $5 then excluded.sent_at else login_challenges.window_start end
-      where login_challenges.sent_at <= $6 and (login_challenges.window_start <= $5 or login_challenges.sends < 5)
-    `,
-      [email, challengeHash, codeHash, now, hourAgo, now - minute],
-    );
+        sends=case when login_challenges.window_start <= ${hourAgo} then 1 else login_challenges.sends+1 end,
+        window_start=case when login_challenges.window_start <= ${hourAgo} then excluded.sent_at else login_challenges.window_start end
+      where login_challenges.sent_at <= ${now - minute} and (login_challenges.window_start <= ${hourAgo} or login_challenges.sends < 5)
+    `);
+    });
     if (!result.rowCount)
       throw new HttpException(
         "Please wait before requesting another code.",
@@ -153,6 +143,7 @@ export class EmailAuthController {
       throw invalidCode();
     const now = Date.now();
     const session = await this.database.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"login:" + email}, 0))`);
       // UPDATE locks the challenge. Wrong guesses commit and concurrent verification has one winner.
       const attempt = await tx.execute(sql`
         update login_challenges set attempts=attempts+1 where email=${email}
@@ -178,11 +169,12 @@ export class EmailAuthController {
         throw new ConflictException(
           "This email matches multiple profiles. Contact Logos support.",
         );
+      if (!existing.rows.length && body.existingOnly === true) return "missing" as const;
       const user =
         existing.rows[0] ??
         (
           await tx.execute(
-            sql`insert into users(email) values(${email}) returning id,email`,
+            sql`insert into users(email,native_email_identity) values(${email},true) returning id,email`,
           )
         ).rows[0];
       // Keep the existing owner namespace so agreements and devices retain their foreign keys.
@@ -204,6 +196,7 @@ export class EmailAuthController {
         user: { id: user.id, email },
       };
     });
+    if (session === "missing") throw new NotFoundException("No Logos account uses this email.");
     if (!session) throw invalidCode();
     if (body.client === "web") {
       res.cookie("logos_session", session.access_token, {
@@ -219,12 +212,12 @@ export class EmailAuthController {
   @HttpCode(204)
   async logout(@Req() req: Request) {
     const token = req.headers.authorization?.match(
-      /^Bearer (logos_[\w-]{43})$/,
+      /^Bearer ([^\s]+)$/,
     )?.[1];
     if (token)
       await this.database.pool.query(
         "delete from account_sessions where digest=$1",
-        [digest(token)],
+        [token.startsWith("logos_") ? digest(token) : legacyResolverSession(token)],
       );
   }
 }

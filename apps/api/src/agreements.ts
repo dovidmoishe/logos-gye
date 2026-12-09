@@ -67,6 +67,10 @@ export class Agreements {
       .select({
         id: agreements.id,
         owner: owner.username,
+        reportingDeviceId: agreements.reportingDevice,
+        reportingDeviceName: sql<string | null>`case when ${devices.id} is not null then ${devices.name} || ' · ' || right(${devices.id}, 6) end`,
+        needsRenewal: sql<boolean>`(${agreements.reportingDevice} is null or
+          (${agreements.recipient} is not null and ${recipient.username} <> ${agreements.inviteAddress}))`,
         canShareBack: sql<boolean>`(${agreements.recipient} = ${user.id} and ${agreements.status} = 'Connected'
           and exists (select 1 from devices where owner=${user.id} and (installation_id is not null or credential_digest is not null))) is true`,
         recipient: sql<string>`coalesce(${recipient.username}, ${agreements.inviteAddress})`,
@@ -82,18 +86,19 @@ export class Agreements {
       .from(agreements)
       .innerJoin(owner, eq(owner.id, agreements.owner))
       .leftJoin(recipient, eq(recipient.id, agreements.recipient))
+      .leftJoin(devices, eq(devices.id, agreements.reportingDevice))
       .where(or(eq(agreements.owner, user.id), addressedTo(user)))
       .orderBy(desc(agreements.createdAt));
   }
-  async shareBack(user: Party, id: string, acceptedScope: unknown) {
+  async shareBack(user: Party, id: string, acceptedScope: unknown, deviceId: unknown) {
     const [source] = await this.db.select({ username: accounts.username })
       .from(agreements).innerJoin(accounts, eq(accounts.id, agreements.owner))
       .where(and(eq(agreements.id, id), eq(agreements.recipient, user.id),
         eq(agreements.status, "Connected"), eq(agreements.scope, scope)));
     if (!source) throw new NotFoundException("This partner connection is unavailable.");
-    return this.invite(user, source.username, acceptedScope, id);
+    return this.invite(user, source.username, acceptedScope, deviceId, id);
   }
-  async invite(user: Party, username: unknown, acceptedScope: unknown, reverseOf?: string) {
+  async invite(user: Party, username: unknown, acceptedScope: unknown, deviceId: unknown, reverseOf?: string) {
     if (acceptedScope !== scope || typeof username !== "string")
       throw new BadRequestException(
         "Confirm the weekly report scope and enter a partner username.",
@@ -109,6 +114,8 @@ export class Agreements {
       throw new NotFoundException("Partner account unavailable.");
     if (recipient?.id === user.id)
       throw new BadRequestException("Choose another account.");
+    if (typeof deviceId !== "string" || !deviceId)
+      throw new BadRequestException("Connect your phone and choose it for this report.");
     await this.expire(user);
     const now = Date.now();
     await this.db.transaction(async (tx) => {
@@ -124,11 +131,26 @@ export class Agreements {
             and owner=${recipient?.id ?? ""} and status='Connected' and scope=${scope} for share
         `);
         if (!original.rowCount) throw new NotFoundException("This partner connection is unavailable.");
-        const device = await tx.execute(sql`
-          select 1 from devices where owner=${user.id} and (installation_id is not null or credential_digest is not null)
-          order by id limit 1 for share
-        `);
-        if (!device.rowCount) throw new BadRequestException("Connect your phone before sharing your report.");
+      }
+      const device = await tx.execute(sql`
+        select 1 from devices where id=${deviceId} and owner=${user.id}
+          and (installation_id is not null or credential_digest is not null) for share
+      `);
+      if (!device.rowCount) throw new BadRequestException("Connect your phone and choose it for this report.");
+      const renewed = await tx.execute<{ id: string }>(sql`
+        update account_agreements set status='Revoked',
+          owner_gap_at=null, partner_gap_at=null, gap_device=null, gap_seen_at=null,
+          gap_status=null, gap_notice=null, gap_notice_at=null,
+          owner_alerts_at=null, partner_alerts_at=null, last_alert_at=null
+        where owner=${user.id} and scope=${scope} and status in ('Pending','Connected')
+          and (invite_address=${address} or recipient=${recipient?.id ?? null})
+          and (reporting_device is null or invite_address<>${address})
+        returning id
+      `);
+      const retired = renewed.rows.map(({ id }) => id);
+      if (retired.length) {
+        await tx.delete(partnerMail).where(inArray(partnerMail.agreementId, retired));
+        await tx.delete(reportingSources).where(inArray(reportingSources.agreementId, retired));
       }
       const [recent] = await tx
         .select({ count: sql<number>`count(*)::int` })
@@ -148,6 +170,7 @@ export class Agreements {
           owner: user.id,
           recipient: recipient?.id ?? null,
           inviteAddress: address,
+          reportingDevice: deviceId,
           status: "Pending",
           scope,
           createdAt: now,
@@ -192,6 +215,7 @@ export class Agreements {
         )
         .for("update");
       if (!a) throw new NotFoundException("Agreement unavailable.");
+      if (enabled && !a.reportingDevice) throw new BadRequestException("Renew the agreement with a designated phone first.");
       if (enabled && !isMailbox(a.inviteAddress))
         throw new BadRequestException(
           "An email address is required for check-in emails.",
@@ -219,24 +243,28 @@ export class Agreements {
   async setGapAlerts(user: Party, id: string, enabled: unknown, installation?: unknown, token?: unknown) {
     if (typeof enabled !== "boolean") throw new BadRequestException("Choose a protection-gap preference.");
     await this.db.transaction(async (tx) => {
+      const [installationDevice] = enabled && typeof installation === "string"
+        ? await tx.select({ id: devices.id }).from(devices)
+          .where(and(eq(devices.owner, user.id), eq(devices.installationId, installation))).for("update")
+        : [];
       const [row] = await tx.select().from(agreements).where(and(eq(agreements.id, id),
         eq(agreements.status, "Connected"), eq(agreements.scope, scope),
         or(eq(agreements.owner, user.id), eq(agreements.recipient, user.id)))).for("update");
       if (!row) throw new NotFoundException("Agreement unavailable.");
+      if (enabled && !row.reportingDevice) throw new BadRequestException("Renew the agreement with a designated phone first.");
       if (enabled && !isMailbox(row.inviteAddress)) throw new BadRequestException("An email address is required.");
       const owner = row.owner === user.id;
       const field = owner ? "ownerGapAt" : "partnerGapAt";
       if ((row[field] != null) === enabled) return;
       let gapDevice = row.gapDevice;
       if (owner && enabled) {
-        if (typeof installation !== "string" || typeof token !== "string" ||
-            !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(token))
+        if (typeof token !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(token))
           throw new BadRequestException("Enable gap emails on the phone you want to monitor.");
-        const [device] = await tx.update(devices).set({ protectionDigest: digest(token) })
-          .where(and(eq(devices.owner, user.id), eq(devices.installationId, installation)))
-          .returning({id: devices.id});
-        if (!device) throw new NotFoundException("Connect this phone first.");
-        gapDevice = device.id;
+        if (!installationDevice || installationDevice.id !== row.reportingDevice)
+          throw new BadRequestException("Enable gap emails on the phone named in this agreement.");
+        await tx.update(devices).set({ protectionDigest: digest(token) })
+          .where(eq(devices.id, installationDevice.id));
+        gapDevice = installationDevice.id;
       }
       await tx.update(agreements).set({ [field]: enabled ? Date.now() : null,
         gapDevice: owner && !enabled ? null : gapDevice, gapSeenAt: null, gapStatus: null,
@@ -253,14 +281,14 @@ export class Agreements {
       rows: [row],
     } = await this.database.pool.query(
       `
-      select (a.owner=$2 or (a.owner_alerts_at is not null and a.partner_alerts_at is not null)) as enabled,
+      select (a.reporting_device is not null and (a.owner=$2 or (a.owner_alerts_at is not null and a.partner_alerts_at is not null))) as enabled,
         s.agreement_id is not null as bound,
         (select count(*)::int from (
           select occurred_at - lag(occurred_at) over(partition by domain_key order by occurred_at) as gap
           from agreement_live_blocks where agreement_id=a.id and occurred_at >= $3
             and (a.owner=$2 or (occurred_at>=a.owner_alerts_at and occurred_at>=a.partner_alerts_at))
         ) events where gap is null or gap>300000) as groups
-      from account_agreements a left join agreement_reporting_sources s on s.agreement_id=a.id
+      from account_agreements a left join agreement_reporting_sources s on s.agreement_id=a.id and s.device_id=a.reporting_device
       where a.id=$1 and (a.owner=$2 or a.recipient=$2) and a.status='Connected' and a.scope=$4`,
       [id, user.id, start, scope],
     );
@@ -336,10 +364,11 @@ export class Agreements {
     id: string,
     action: unknown,
     acceptedScope: unknown,
+    deviceId?: unknown,
   ) {
     if (action !== "accept" && action !== "decline" && action !== "revoke")
       throw new BadRequestException();
-    if (action === "accept" && acceptedScope !== scope)
+    if (action === "accept" && (acceptedScope !== scope || typeof deviceId !== "string" || !deviceId))
       throw new BadRequestException("Review the agreement before accepting.");
     await this.expire(user);
     const permitted =
@@ -358,6 +387,10 @@ export class Agreements {
         : and(
             eq(agreements.status, "Pending"),
             gt(agreements.expiresAt, Date.now()),
+            action === "accept" ? and(
+              eq(agreements.inviteAddress, user.username),
+              eq(agreements.reportingDevice, typeof deviceId === "string" ? deviceId : ""),
+            ) : undefined,
           );
     await this.db.transaction(async (tx) => {
       const changed = await tx
@@ -430,18 +463,20 @@ export class AgreementsController {
   ) {
     return this.agreements.weeklyReport(await this.accounts.owner(req), id);
   }
-  @Post(":id/share-back") async shareBack(@Req() req: Request, @Param("id") id: string, @Body("scope") scope: unknown) {
-    return this.agreements.shareBack(await this.accounts.owner(req), id, scope);
+  @Post(":id/share-back") async shareBack(@Req() req: Request, @Param("id") id: string, @Body("scope") scope: unknown, @Body("deviceId") deviceId: unknown) {
+    return this.agreements.shareBack(await this.accounts.owner(req), id, scope, deviceId);
   }
   @Post() async invite(
     @Req() req: Request,
     @Body("username") username: unknown,
     @Body("scope") scope: unknown,
+    @Body("deviceId") deviceId: unknown,
   ) {
     return this.agreements.invite(
       await this.accounts.owner(req),
       username,
       scope,
+      deviceId,
     );
   }
   @Patch(":id") async respond(
@@ -449,12 +484,14 @@ export class AgreementsController {
     @Param("id") id: string,
     @Body("action") action: unknown,
     @Body("scope") scope: unknown,
+    @Body("deviceId") deviceId: unknown,
   ) {
     return this.agreements.respond(
       await this.accounts.owner(req),
       id,
       action,
       scope,
+      deviceId,
     );
   }
 }

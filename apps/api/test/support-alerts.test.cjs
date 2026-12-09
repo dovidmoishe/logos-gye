@@ -64,8 +64,9 @@ test("automatic device ownership, mutual support alerts and grouped live counts"
     owner,
     partner.username,
     reportScope,
+    old.id,
   );
-  await agreements.respond(partner, agreement.id, "accept", reportScope);
+  await agreements.respond(partner, agreement.id, "accept", reportScope, old.id);
   const source = {
     account: "a".repeat(32),
     registration: randomUUID(),
@@ -135,19 +136,19 @@ test("automatic device ownership, mutual support alerts and grouped live counts"
   });
   assert.equal((await agreements.list(partner))[0].canShareBack, false);
   await assert.rejects(agreements.shareBack(partner, agreement.id, reportScope), /Connect your phone/);
-  await service.connectInstallation(partner.id, randomUUID(), true, null);
+  const returnPhone = await service.connectInstallation(partner.id, randomUUID(), true, null);
   assert.equal((await agreements.list(partner))[0].canShareBack, true);
   await assert.rejects(agreements.shareBack(owner, agreement.id, reportScope), /unavailable/);
   await assert.rejects(agreements.shareBack(partner, agreement.id, "other"), /scope/);
   const invitations = await Promise.allSettled([
-    agreements.shareBack(partner, agreement.id, reportScope),
-    agreements.shareBack(partner, agreement.id, reportScope),
+    agreements.shareBack(partner, agreement.id, reportScope, returnPhone.id),
+    agreements.shareBack(partner, agreement.id, reportScope, returnPhone.id),
   ]);
   assert.equal(invitations.filter(r => r.status === "fulfilled").length, 1);
   const reverse = (await agreements.list(owner)).find(r => r.owner === partner.username);
   assert.equal(reverse.status, "Pending");
   await assert.rejects(agreements.weeklyReport(owner, reverse.id));
-  await agreements.respond(owner, reverse.id, "accept", reportScope);
+  await agreements.respond(owner, reverse.id, "accept", reportScope, returnPhone.id);
   assert.deepEqual(await agreements.liveReport(owner, reverse.id), { status: "off", groupedRequests: null });
   await agreements.respond(partner, agreement.id, "revoke");
   await send([row()]);

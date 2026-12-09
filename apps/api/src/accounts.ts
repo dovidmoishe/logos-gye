@@ -1,4 +1,4 @@
-import { digest, sessionCookie as cookie, sessionLifetime as lifetime } from "./session";
+import { digest, legacyResolverSession, sessionCookie as cookie, sessionLifetime as lifetime } from "./session";
 import {
   BadRequestException,
   Body,
@@ -16,7 +16,7 @@ import {
   Res,
   UnauthorizedException,
 } from "@nestjs/common";
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import {
   randomBytes,
   randomUUID,
@@ -114,11 +114,11 @@ export class AccountService {
   }
   async owner(req: Request) {
     if (req.headers.authorization) {
-      const { id: subject, email } =
+      const { id: subject, email, legacyExpiresAt } =
         await this.hostedAuth.authenticateBearerToken(
           req.headers.authorization,
         );
-      return { id: "supabase:" + subject, username: email.toLowerCase() };
+      return { id: "supabase:" + subject, username: email.toLowerCase(), legacyExpiresAt };
     }
     const secret = req.cookies.logos_session;
     if (typeof secret !== "string") throw new UnauthorizedException();
@@ -133,7 +133,7 @@ export class AccountService {
         ),
       );
     if (!owner) throw new UnauthorizedException();
-    return owner;
+    return { ...owner, legacyExpiresAt: undefined };
   }
   async logout(secret: unknown) {
     if (typeof secret === "string")
@@ -216,6 +216,21 @@ export class AccountService {
     });
   }
 
+  async resolverForDevice(device: string, owner: string, request: Request, legacyExpiresAt?: number) {
+    const token = request.headers.authorization?.slice(7);
+    if (!token || token.startsWith("logos_")) {
+      const secret = token || request.cookies.logos_session;
+      return typeof secret === "string" ? deviceResolver(device, digest(secret)) : null;
+    }
+    if (!legacyExpiresAt || !Number.isSafeInteger(legacyExpiresAt) || legacyExpiresAt * 1000 <= Date.now()) return null;
+    const handle = legacyResolverSession(token);
+    const url = deviceResolver(device, handle);
+    if (url) await this.db.insert(sessions).values({
+      owner, digest: handle, expiresAt: Math.min(legacyExpiresAt * 1000, Date.now() + lifetime),
+    }).onConflictDoNothing();
+    return url;
+  }
+
   async checkInstallation(
     owner: string,
     installation: unknown,
@@ -286,11 +301,25 @@ export class AccountService {
     return record;
   }
   async remove(owner: string, id: string) {
-    const deleted = await this.db
-      .delete(devices)
-      .where(and(eq(devices.owner, owner), eq(devices.id, id)))
-      .returning({ id: devices.id });
-    if (!deleted.length) throw new NotFoundException();
+    await this.db.transaction(async (tx) => {
+      await tx.select({ id: accounts.id }).from(accounts)
+        .where(eq(accounts.id, owner)).for("update");
+      const device = and(eq(devices.owner, owner), eq(devices.id, id));
+      const [connected] = await tx.select({ id: devices.id }).from(devices).where(device).for("update");
+      if (!connected) throw new NotFoundException();
+      await tx.execute(sql`
+        with affected as (
+          update account_agreements set reporting_device=null, gap_device=null,
+            owner_gap_at=null, partner_gap_at=null, gap_seen_at=null,
+            gap_status=null, gap_notice=null, gap_notice_at=null,
+            owner_alerts_at=null, partner_alerts_at=null, last_alert_at=null
+          where owner=${owner} and (reporting_device=${id} or gap_device=${id})
+          returning id
+        )
+        delete from partner_mail where agreement_id in (select id from affected)
+      `);
+      await tx.delete(devices).where(device);
+    });
   }
 }
 @Controller("api/account")
@@ -334,14 +363,15 @@ export class AccountController {
     @Req() req: Request,
     @Body() body: Record<string, unknown>,
   ) {
+    const owner = await this.service.owner(req);
     const device = await this.service.connectInstallation(
-      (await this.service.owner(req)).id,
+      owner.id,
       body.installation,
       body.create,
       body.previous,
       body.platform,
     );
-    return { ...device, resolverURL: deviceResolver(device.id) };
+    return { ...device, resolverURL: await this.service.resolverForDevice(device.id, owner.id, req, owner.legacyExpiresAt) };
   }
   @Post("devices/check") async check(
     @Req() req: Request,

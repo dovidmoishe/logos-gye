@@ -41,13 +41,14 @@ export async function bindSource(
       where gateway_account=${source.account} and registration=${source.registration} and device_id<>${device}`);
     if (existing.rowCount)
       throw new Error("Registration already belongs to another device.");
+    await tx.execute(sql`select 1 from devices where id=${device} for share`);
     const result = await tx.execute(sql`
       insert into agreement_reporting_sources(agreement_id,device_id,registered_at,gateway_account,registration,adult_policy)
       select a.id,d.id,${Date.now()},${source.account},${source.registration},${source.policy}
       from account_agreements a join devices d on d.owner=a.owner
       where a.id=${agreement} and a.status='Connected' and a.scope=${reportScope}
-        and d.id=${device} and (d.credential_digest is not null or d.installation_id is not null)
-      for update of a,d
+        and a.reporting_device=d.id and d.id=${device} and (d.credential_digest is not null or d.installation_id is not null)
+      for update of a
       on conflict do nothing returning agreement_id`);
     if (!result.rowCount)
       throw new Error(
@@ -160,7 +161,7 @@ export async function importWeek(
       select s.gateway_account as account,s.registration,s.adult_policy as policy,a.invite_address
       from agreement_reporting_sources s join account_agreements a on a.id=s.agreement_id
       join devices d on d.id=s.device_id and d.owner=a.owner
-      where a.id=$1 and a.scope=$2 and a.status='Connected' and a.accepted_at <= $3
+      where a.id=$1 and a.reporting_device=s.device_id and a.scope=$2 and a.status='Connected' and a.accepted_at <= $3
         and s.registered_at <= $3 and (d.credential_digest is not null or d.installation_id is not null) for update of a,s,d`,
       [agreement, reportScope, start],
     );
@@ -244,7 +245,7 @@ export async function checkFixture(
     `
     select s.gateway_account as account,s.registration,s.adult_policy as policy,s.registered_at
     from agreement_reporting_sources s join account_agreements a on a.id=s.agreement_id
-    where a.id=$1 and a.status='Connected' and a.scope=$2`,
+    where a.id=$1 and a.reporting_device=s.device_id and a.status='Connected' and a.scope=$2`,
     [agreement, reportScope],
   );
   if (!source) throw new Error("No connected device source.");

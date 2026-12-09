@@ -1,7 +1,7 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
-import { digest } from "../../session";
-import { accounts } from '../../db/schema';
+import { digest, readingIdentityDigest } from "../../session";
+import { accounts, deletedReadingIdentities } from '../../db/schema';
 
 import { users } from '../../db/scripture';
 import { DATABASE } from '../database';
@@ -34,9 +34,9 @@ export class AuthService {
     }
 
     const email = this.getEmail(payload);
-    const user = await this.upsertUser(userId, email);
+    const user = await this.upsertUser(userId.toLowerCase(), email);
 
-    return user;
+    return { ...user, legacyExpiresAt: payload.exp };
   }
 
   private extractBearerToken(authorization?: string): string {
@@ -70,14 +70,17 @@ export class AuthService {
   private async upsertUser(id: string, email: string): Promise<AuthUser> {
     const ownerId = 'supabase:' + id;
     const username = email.toLowerCase();
-    const [existing] = await this.db.select({ id: users.id, email: users.email })
-      .from(users).innerJoin(accounts, eq(accounts.id, ownerId))
-      .where(and(eq(users.id, id), eq(users.email, email), eq(accounts.username, username)));
-    if (existing) return existing;
-
     return this.db.transaction(async tx => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"reading:" + id}, 0))`);
+      const [deleted] = await tx.select({ id: deletedReadingIdentities.digest })
+        .from(deletedReadingIdentities).where(eq(deletedReadingIdentities.digest, readingIdentityDigest(id)));
+      if (deleted) throw new UnauthorizedException('This account was deleted.');
+      const [existing] = await tx.select({ id: users.id, email: users.email })
+        .from(users).innerJoin(accounts, eq(accounts.id, ownerId))
+        .where(and(eq(users.id, id), eq(users.email, email), eq(accounts.username, username), eq(users.nativeEmailIdentity, false)));
+      if (existing) return existing;
       const [user] = await tx.insert(users).values({ id, email })
-        .onConflictDoUpdate({ target: users.id, set: { email, updatedAt: new Date() } })
+        .onConflictDoUpdate({ target: users.id, set: { email, nativeEmailIdentity: false, updatedAt: new Date() } })
         .returning({ id: users.id, email: users.email });
       await tx.insert(accounts).values({ id: ownerId, username, passwordHash: 'hosted' })
         .onConflictDoUpdate({ target: accounts.id, set: { username } });

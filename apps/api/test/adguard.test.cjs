@@ -1,11 +1,12 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { randomUUID } = require("node:crypto");
+const { randomUUID, createHmac } = require("node:crypto");
 const { createServer } = require("node:http");
 const dns = require("dns-packet");
 const { createApp } = require("../dist/main");
 const { Database } = require("../dist/db/connection");
 const { AccountService } = require("../dist/accounts");
+const { digest } = require("../dist/session");
 const { Agreements } = require("../dist/agreements");
 const { deviceResolver } = require("../dist/reporting/adguard");
 const { publishHostedWeek } = require("../dist/reporting/hosted-week");
@@ -91,17 +92,20 @@ test("device DNS returns real wire answers and only adult-list blocks enter the 
     true,
     null,
   );
-  const url =
-    (await app.getUrl()) + new URL(deviceResolver(device.id)).pathname;
-  const send = (name, type = "A", method = "POST") => {
+  const secret = randomUUID();
+  const sessionExpiry = Date.now() + 86400000;
+  await db.pool.query("insert into account_sessions(digest,owner,expires_at) values($1,$2,$3)", [digest(secret), owner.id, sessionExpiry]);
+  const origin = await app.getUrl();
+  const url = origin + new URL(deviceResolver(device.id, digest(secret))).pathname;
+  const send = (name, type = "A", method = "POST", endpoint = url) => {
     const wire = dns.encode({
       type: "query",
       flags: dns.RECURSION_DESIRED,
       questions: [{ name, type }],
     });
     return method === "GET"
-      ? fetch(url + "?dns=" + wire.toString("base64url"))
-      : fetch(url, {
+      ? fetch(endpoint + "?dns=" + wire.toString("base64url"))
+      : fetch(endpoint, {
           method,
           headers: { "content-type": "application/dns-message" },
           body: wire,
@@ -111,8 +115,9 @@ test("device DNS returns real wire answers and only adult-list blocks enter the 
     owner,
     partner.username,
     reportScope,
+    device.id,
   );
-  await agreements.respond(partner, agreement.id, "accept", reportScope);
+  await agreements.respond(partner, agreement.id, "accept", reportScope, device.id);
   await agreements.setAlerts(owner, agreement.id, true);
   await agreements.setAlerts(partner, agreement.id, true);
   const answer = async (name, type, method) => {
@@ -122,6 +127,12 @@ test("device DNS returns real wire answers and only adult-list blocks enter the 
       .decode(Buffer.from(await r.arrayBuffer()))
       .answers.map((a) => a.data);
   };
+  const secondPhone = await service.connectInstallation(owner.id, randomUUID(), true, null, "android");
+  const secondURL = (await app.getUrl()) + new URL(deviceResolver(secondPhone.id, digest(secret))).pathname;
+  assert.equal((await send(adult, "A", "POST", secondURL)).status, 200);
+  assert.equal((await db.pool.query(
+    "select 1 from agreement_reporting_sources where agreement_id=$1", [agreement.id]
+  )).rowCount, 0);
   assert.equal((await fetch(url + "bad")).status, 403);
   assert.deepEqual(await answer(fixture), ["0.0.0.0"]);
   const allowed = await answer("example.com", "A", "GET");
@@ -191,9 +202,60 @@ test("device DNS returns real wire answers and only adult-list blocks enter the 
     await client.query("rollback");
     client.release();
   }
+  const legacySignature = createHmac("sha256", process.env.ADGUARD_DEVICE_SECRET).update("resolver:" + device.id).digest("base64url");
+  const legacyURL = origin + "/dns-query/" + device.id + "." + legacySignature;
+  async function privateFiltering(endpoint) {
+    for (const [name, method] of [[adult, "POST"], ["example.com", "GET"]]) {
+      const response = await send(name, "A", method, endpoint);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("X-Logos-Reporting"), "disconnected");
+      const addresses = dns.decode(Buffer.from(await response.arrayBuffer())).answers.map(a => a.data);
+      assert.ok(addresses.length);
+      assert.equal(addresses.includes("0.0.0.0"), name === adult);
+    }
+  }
+  const before = (await recorded()).rows[0].n;
+  await privateFiltering(legacyURL);
+  await db.pool.query("update account_sessions set expires_at=0 where digest=$1", [digest(secret)]);
+  await privateFiltering(url);
+  assert.equal((await recorded()).rows[0].n, before);
+  await db.pool.query("update account_sessions set expires_at=$2 where digest=$1", [digest(secret), sessionExpiry]);
   await agreements.respond(owner, agreement.id, "revoke");
   assert.equal((await reports()).rowCount, 0);
   assert.equal((await query("select 1 from agreement_resolver_hours where agreement_id=$1")).rowCount, 0);
   await service.remove(owner.id, device.id);
-  assert.equal((await send(adult)).status, 403);
+  await privateFiltering(url);
+  const replacement = await service.connectInstallation(owner.id, randomUUID(), true, null);
+  const replacementURL = origin + new URL(deviceResolver(replacement.id, digest(secret))).pathname;
+  const renewed = await send("example.com", "A", "POST", replacementURL);
+  assert.equal(renewed.status, 200);
+  assert.equal(renewed.headers.get("X-Logos-Reporting"), null);
+  await service.logout(secret);
+  await privateFiltering(replacementURL);
+  const legacyBearer = randomUUID();
+  const legacyRequest = { headers: { authorization: "Bearer " + legacyBearer } };
+  const legacyResolver = await service.resolverForDevice(replacement.id, owner.id, legacyRequest, Math.floor(sessionExpiry / 1000));
+  const migratedURL = origin + new URL(legacyResolver).pathname;
+  assert.equal((await send("example.com", "A", "GET", migratedURL)).headers.get("X-Logos-Reporting"), null);
+  const logout = await fetch(origin + "/api/auth/logout", { method: "POST", headers: { ...legacyRequest.headers, "content-type": "application/json" }, body: "{}" });
+  assert.equal(logout.status, 204);
+  await privateFiltering(migratedURL);
+
+  // Hold the account lookup open. DNS must return while the lock is still held.
+  const held = await db.pool.connect();
+  let timeout;
+  try {
+    await held.query("begin");
+    await held.query("lock table devices in access exclusive mode");
+    const response = await Promise.race([
+      send(adult),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(Error("DNS waited for reporting")), 5000); }),
+    ]);
+    assert.equal(response.status, 200);
+    assert.deepEqual(dns.decode(Buffer.from(await response.arrayBuffer())).answers.map(a => a.data), ["0.0.0.0"]);
+  } finally {
+    clearTimeout(timeout);
+    await held.query("rollback");
+    held.release();
+  }
 });

@@ -1,3 +1,4 @@
+import { MailHealth } from "./mail-health";
 import {
   Injectable,
   Logger,
@@ -25,7 +26,7 @@ export function isMailbox(address: string) {
 export class PartnerReportWorker
   implements OnApplicationBootstrap, BeforeApplicationShutdown
 {
-  constructor(private readonly database: Database) {}
+  constructor(private readonly database: Database, private readonly health: MailHealth) {}
   private timer?: NodeJS.Timeout;
   private running?: Promise<void>;
   private transport?: ReturnType<typeof partnerEmailTransport>;
@@ -35,7 +36,11 @@ export class PartnerReportWorker
   private nextImport = 0;
 
   onApplicationBootstrap() {
-    if (process.env.PARTNER_SMTP_URL || process.env.SENVIOK_API_KEY) {
+    const hasTransport = Boolean(process.env.PARTNER_SMTP_URL || process.env.SENVIOK_API_KEY);
+    if (process.env.LOGOS_REQUIRE_MAIL === "true" && !hasTransport) {
+      throw new Error("Configure a production mail transport");
+    }
+    if (hasTransport) {
       this.link = new URL(
         "/dashboard/partners",
         process.env.PARTNER_DASHBOARD_ORIGIN,
@@ -83,6 +88,9 @@ export class PartnerReportWorker
         "delete from partner_mail j using account_agreements a where a.id=j.agreement_id and ((j.kind='invitation' and (a.status<>'Pending' or a.expires_at <= $1)) or (j.kind='weekly' and (a.status<>'Connected' or j.period < $2)) or (j.kind='check-in' and j.period <= $3))",
         [now, monday(now) - week, now - alertCooldown],
       );
+      await this.database.pool.query(
+        "delete from waitlist where joined_at < now() - interval '1 year'",
+      );
       await publishHostedWeek(this.database, now);
       const start = monday(now);
       if (now - start >= 60000) {
@@ -108,7 +116,7 @@ export class PartnerReportWorker
     const { rows } = await this.database.pool.query(
       `
       select a.id from account_agreements a join agreement_reporting_sources s on s.agreement_id=a.id
-      where a.status='Connected' and a.scope=$1 and a.accepted_at <= $2 and s.registered_at <= $2
+      where a.reporting_device=s.device_id and a.status='Connected' and a.scope=$1 and a.accepted_at <= $2 and s.registered_at <= $2
         and not exists (select 1 from agreement_weekly_reports r where r.agreement_id=a.id and r.week_start=$2)`,
       [reportScope, start],
     );
@@ -136,8 +144,8 @@ export class PartnerReportWorker
         rows: [job],
       } = await client.query(
         `
-        select j.agreement_id, j.kind, j.period, j.attempts, a.owner_alerts_at, a.partner_alerts_at, a.owner_gap_at, a.partner_gap_at, a.gap_seen_at, a.gap_notice, a.gap_notice_at,
-               exists(select 1 from agreement_reporting_sources s where s.agreement_id=a.id and s.registered_at<=j.period) as bound, a.invite_address, a.status, a.scope, a.expires_at,
+        select j.agreement_id, j.kind, j.period, j.attempts, a.recipient, a.reporting_device, a.gap_device, a.owner_alerts_at, a.partner_alerts_at, a.owner_gap_at, a.partner_gap_at, a.gap_seen_at, a.gap_notice, a.gap_notice_at,
+               exists(select 1 from agreement_reporting_sources s where s.agreement_id=a.id and s.device_id=a.reporting_device and s.registered_at<=j.period) as bound, a.invite_address, a.status, a.scope, a.expires_at,
                exists(select 1 from agreement_weekly_reports r where r.agreement_id=j.agreement_id and r.week_start=j.period) as ready
         from partner_mail j join account_agreements a on a.id=j.agreement_id
         where j.next_attempt <= $1 order by j.next_attempt limit 1 for update of a,j skip locked`,
@@ -151,13 +159,18 @@ export class PartnerReportWorker
       const invitation = job.kind === "invitation";
       const checkIn = job.kind === "check-in";
       const gap = job.kind === "protection-off" || job.kind === "protection-unknown";
+      const recipient = job.recipient
+        ? (await client.query("select username from accounts where id=$1 for share nowait", [job.recipient])).rows[0]
+        : null;
       const eligible =
+        job.reporting_device != null &&
+        (job.recipient ? recipient?.username === job.invite_address : invitation) &&
         job.scope === reportScope &&
         isMailbox(job.invite_address) &&
         (invitation
           ? job.status === "Pending" && Number(job.expires_at) > now
           : gap
-            ? job.status === "Connected" && job.owner_gap_at != null && job.partner_gap_at != null &&
+            ? job.status === "Connected" && job.gap_device === job.reporting_device && job.owner_gap_at != null && job.partner_gap_at != null &&
               Math.max(Number(job.owner_gap_at), Number(job.partner_gap_at)) <= period &&
               (now - period < day || (job.gap_notice === job.kind && Number(job.gap_notice_at) === period)) &&
               (job.kind !== "protection-unknown" || Number(job.gap_seen_at) <= period - 2 * day)
@@ -174,13 +187,14 @@ export class PartnerReportWorker
               job.ready &&
               period === monday(now) - week);
       const key = [job.agreement_id, period, job.kind];
-      if (eligible) {
+      const transport = this.transport;
+      if (eligible && transport) {
         try {
-          await this.transport!.send({
+          await this.health.send(() => transport.send({
             to: job.invite_address,
             messageId: `<${job.agreement_id}.${period}${gap || checkIn ? "." + job.kind : ""}@logos.notifications>`,
             ...partnerMailContent(job.kind, this.link),
-          });
+          }));
         } catch {
           const delay = Math.min(
             3600000,

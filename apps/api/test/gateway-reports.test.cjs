@@ -59,10 +59,12 @@ test("only a complete consented export publishes once and both parties can read 
     policy: randomUUID(),
   };
   const path = "account/agreements";
-  const invite = await request(path, owner.cookie, "POST", {
-    username: partner.username,
-    scope: reportScope,
+  const inviteToPartner = () => request(path, owner.cookie, "POST", {
+    username: partner.username, scope: reportScope, deviceId: device.id,
   });
+  assert.equal((await inviteToPartner()).status, 400);
+  assert.equal((await request("device/pair", "", "POST", { code: device.code })).status, 201);
+  const invite = await inviteToPartner();
   const [agreement] = await invite.json();
   const agreementPath = path + "/" + agreement.id;
   const report = (cookie) => request(agreementPath + "/report", cookie);
@@ -70,12 +72,11 @@ test("only a complete consented export publishes once and both parties can read 
   await request(agreementPath, partner.cookie, "PATCH", {
     action: "accept",
     scope: reportScope,
+    deviceId: device.id,
   });
-  await assert.rejects(bindSource(db, agreement.id, device.id, source));
-  assert.equal(
-    (await request("device/pair", "", "POST", { code: device.code })).status,
-    201,
-  );
+  const secondPhone = await (await request("account/devices/connect", owner.cookie, "POST",
+    { installation: randomUUID(), create: true })).json();
+  await assert.rejects(bindSource(db, agreement.id, secondPhone.id, source));
   await bindSource(db, agreement.id, device.id, source);
   const start = monday(Date.now()) - week;
   const iso = (time) => new Date(time).toISOString();

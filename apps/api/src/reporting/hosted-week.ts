@@ -11,7 +11,7 @@ export async function publishHostedWeek(database: Database, now: number) {
     `with eligible as (
        select a.id, s.registered_at from account_agreements a
        join agreement_reporting_sources s on s.agreement_id=a.id
-       where a.status='Connected' and a.scope=$4 and a.accepted_at <= $1
+       where a.reporting_device=s.device_id and a.status='Connected' and a.scope=$4 and a.accepted_at <= $1
          and s.gateway_account='adguard' and s.registered_at < $2
          and not exists (select 1 from agreement_weekly_reports r where r.agreement_id=a.id and r.week_start=$1)
        order by a.id for update of a,s

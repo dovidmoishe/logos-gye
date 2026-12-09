@@ -5,6 +5,8 @@ const { createApp } = require("../dist/main");
 const { Database } = require("../dist/db/connection");
 const { AccountService } = require("../dist/accounts");
 const { Agreements } = require("../dist/agreements");
+const { MailHealth } = require("../dist/reporting/mail-health");
+const { PartnerReportWorker } = require("../dist/reporting/mail");
 const { queueProtectionGaps } = require("../dist/reporting/protection");
 const { reportScope, day } = require("../dist/reporting/week");
 
@@ -23,9 +25,13 @@ test("gap emails require mutual device-specific consent, distinguish missing upd
   for (const user of [owner, partner]) await db.pool.query(
     "insert into accounts(id,username,password_hash) values ($1,$2,'fixture')", [user.id,user.username]);
   const installation = randomUUID(), token = randomUUID();
-  await service.connectInstallation(owner.id, installation, true, null, "android");
-  const [row] = await agreements.invite(owner, partner.username, reportScope);
-  await agreements.respond(partner, row.id, "accept", reportScope);
+  const device = await service.connectInstallation(owner.id, installation, true, null, "android");
+  const secondInstallation = randomUUID();
+  await service.connectInstallation(owner.id, secondInstallation, true, null);
+  const [row] = await agreements.invite(owner, partner.username, reportScope, device.id);
+  await assert.rejects(agreements.respond(partner, row.id, "accept", reportScope));
+  await assert.rejects(agreements.respond(partner, row.id, "accept", reportScope, randomUUID()));
+  await agreements.respond(partner, row.id, "accept", reportScope, device.id);
   const base = (await app.getUrl()) + "/api/device/protection";
   const report = (status, credential = token) => fetch(base, {method:"POST",
     headers: {"content-type":"application/json", authorization:"Bearer " + credential}, body: JSON.stringify({status})});
@@ -35,6 +41,7 @@ test("gap emails require mutual device-specific consent, distinguish missing upd
   await agreements.setAlerts(partner, row.id, true);
   assert.deepEqual(await permission(), {enrolled:false, active:false});
   await assert.rejects(agreements.setGapAlerts(owner, row.id, true, randomUUID(), token));
+  await assert.rejects(agreements.setGapAlerts(owner, row.id, true, secondInstallation, token), /phone named/);
   await agreements.setGapAlerts(owner, row.id, true, installation, token);
   await report("off");
   assert.equal((await state()).gap_seen_at, null);
@@ -65,7 +72,71 @@ test("gap emails require mutual device-specific consent, distinguish missing upd
   assert.equal((await state()).gap_seen_at, null);
   await agreements.setGapAlerts(partner, row.id, true);
   await report("off");
-  await agreements.respond(owner, row.id, "revoke");
+  await service.remove(owner.id, device.id);
   assert.deepEqual(await jobs(), []);
   assert.deepEqual(await permission(), {enrolled:false, active:false});
+  const [disconnected] = await agreements.list(owner);
+  assert.equal(disconnected.needsRenewal, true);
+  assert.equal(disconnected.ownerGap, false);
+  assert.equal(disconnected.partnerGap, false);
+  assert.deepEqual(await state(), {gap_seen_at: null, gap_status: null});
+  await db.db.execute(queueProtectionGaps(now + 3 * day));
+  assert.deepEqual(await jobs(), []);
+});
+
+test("a former mailbox cannot receive queued protection notices and renewal requires new acceptance", async t => {
+  const app = await createApp({ logger: false });
+  await app.listen(0, "127.0.0.1");
+  const db = app.get(Database);
+  const service = app.get(AccountService);
+  const agreements = app.get(Agreements);
+  const party = () => ({ id: randomUUID(), username: randomUUID() + "@example.test" });
+  const owner = party(), partner = party();
+  const updated = { ...partner, username: party().username };
+  t.after(async () => {
+    await db.pool.query("delete from accounts where id=any($1)", [[owner.id, partner.id]]);
+    await app.close();
+  });
+  for (const user of [owner, partner]) await db.pool.query(
+    "insert into accounts(id,username,password_hash) values ($1,$2,'fixture')", [user.id,user.username]);
+  const installation = randomUUID(), token = randomUUID();
+  const device = await service.connectInstallation(owner.id, installation, true, null);
+  const [row] = await agreements.invite(owner, partner.username, reportScope, device.id);
+  await agreements.respond(partner, row.id, "accept", reportScope, device.id);
+  await agreements.setGapAlerts(owner, row.id, true, installation, token);
+  await agreements.setGapAlerts(partner, row.id, true);
+  await db.pool.query("update account_agreements set gap_status='off',gap_seen_at=$2 where id=$1", [row.id, Date.now()]);
+  await db.db.execute(queueProtectionGaps(Date.now(), device.id));
+  assert.equal((await db.pool.query("update partner_mail set next_attempt=0 where agreement_id=$1 returning kind", [row.id])).rows[0].kind, "protection-off");
+  await db.pool.query("update accounts set username=$2 where id=$1", [partner.id, updated.username]);
+  assert.equal((await db.pool.query("select 1 from partner_mail where agreement_id=$1", [row.id])).rowCount, 0);
+  // Returning to the prior address cannot restore old consent, even if a delayed job is retried.
+  await db.pool.query("update accounts set username=$2 where id=$1", [partner.id, partner.username]);
+  assert.equal((await agreements.list(owner))[0].needsRenewal, true);
+  await db.pool.query("insert into partner_mail(agreement_id,kind,period,next_attempt) values ($1,'protection-off',$2,0)", [row.id, Date.now()]);
+  const worker = new PartnerReportWorker(db, app.get(MailHealth));
+  const sent = [];
+  worker.transport = { async send(message) { sent.push(message); } };
+  assert.equal(await worker.deliverOne(), true);
+  assert.deepEqual(sent, []);
+  assert.equal((await agreements.list(owner))[0].needsRenewal, true);
+  await db.pool.query("update accounts set username=$2 where id=$1", [partner.id, updated.username]);
+  const renewed = await agreements.invite(owner, updated.username, reportScope, device.id);
+  const pending = renewed.find(agreement => agreement.status === "Pending");
+  assert.equal(renewed.find(agreement => agreement.id === row.id).status, "Revoked");
+  assert.equal(pending.recipient, updated.username);
+  await assert.rejects(agreements.respond(partner, pending.id, "accept", reportScope, device.id));
+  await agreements.respond(updated, pending.id, "accept", reportScope, device.id);
+  const current = (await agreements.list(owner)).find(agreement => agreement.id === pending.id);
+  assert.equal(current.status, "Connected");
+  assert.equal(current.ownerGap, false);
+  assert.equal(current.partnerGap, false);
+  await agreements.setGapAlerts(owner, pending.id, true, installation, token);
+  await agreements.setGapAlerts(updated, pending.id, true);
+  await db.pool.query("update account_agreements set gap_status='off',gap_seen_at=$2 where id=$1", [pending.id, Date.now()]);
+  await db.db.execute(queueProtectionGaps(Date.now(), device.id));
+  await db.pool.query("update partner_mail set next_attempt=0 where agreement_id=$1", [pending.id]);
+  worker.link = "https://example.test/partners";
+  assert.equal(await worker.deliverOne(), true);
+  assert.deepEqual(sent.map(message => message.to), [updated.username]);
 });

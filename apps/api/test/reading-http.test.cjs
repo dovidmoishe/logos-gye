@@ -53,12 +53,14 @@ test("verified Logos identities own their ranked feeds, topics, bookmarks and da
   assert.equal((await call("reading/feed",await sign(alice,"other"))).status,401);
   // Invite a recipient before their first authenticated API call creates their account.
   const scope = "weekly-blocked-counts-v1";
-  const invite = await call("account/agreements", tokens[0], { username: bob.toUpperCase()+"@EXAMPLE.INVALID", scope });
+  const enrollment = await (await call("account/devices",tokens[0],{name:"Zero report fixture"})).json();
+  assert.equal((await call("device/pair",undefined,{code:enrollment.code})).status,201);
+  const invite = await call("account/agreements", tokens[0], { username: bob.toUpperCase()+"@EXAMPLE.INVALID", scope, deviceId: enrollment.id });
   assert.equal(invite.status, 201);
   const [pending] = await invite.json();
   const path = "account/agreements/" + pending.id;
   const patch = (token, action) => fetch(base+"/api/"+path, { method:"PATCH",
-    headers: { "content-type":"application/json", authorization:"Bearer "+token }, body: JSON.stringify({action, scope}) });
+    headers: { "content-type":"application/json", authorization:"Bearer "+token }, body: JSON.stringify({action, scope, deviceId: enrollment.id}) });
   assert.equal((await call(path+"/report", tokens[0])).status, 404);
   assert.equal((await patch(tokens[0], "accept")).status,404);
   assert.equal((await (await call("account/agreements",tokens[1])).json())[0].id,pending.id);
@@ -79,8 +81,6 @@ test("verified Logos identities own their ranked feeds, topics, bookmarks and da
   const { tmpdir } = require("node:os");
   const directory = await mkdtemp(join(tmpdir(), "logos-zero-"));
   t.after(() => rm(directory,{recursive:true,force:true}));
-  const enrollment = await (await call("account/devices",tokens[0],{name:"Zero report fixture"})).json();
-  assert.equal((await call("device/pair",undefined,{code:enrollment.code})).status,201);
   const source = {account:"b".repeat(32),registration:randomUUID(),policy:randomUUID()};
   await bindSource(app.get(Database),pending.id,enrollment.id,source);
   await db.query("update agreement_reporting_sources set registered_at=$2 where agreement_id=$1",[pending.id,missing.weekStart]);

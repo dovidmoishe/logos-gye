@@ -46,10 +46,12 @@ test("account sessions and one-use scoped device credentials over HTTP", async (
   });
   const cookieB = other.headers.getSetCookie()[0].split(";")[0];
   const scope = "weekly-blocked-counts-v1";
+  const phone = await (await request("/account/devices/connect", "POST",
+    { installation: randomUUID(), create: true }, { cookie })).json();
   const invite = await request(
     "/account/agreements",
     "POST",
-    { username: name + "b", scope },
+    { username: name + "b", scope, deviceId: phone.id },
     { cookie },
   );
   assert.equal(invite.status, 201);
@@ -58,7 +60,7 @@ test("account sessions and one-use scoped device credentials over HTTP", async (
     request(
       "/account/agreements/" + agreement.id,
       "PATCH",
-      { action, scope: version },
+      { action, scope: version, deviceId: phone.id },
       { cookie: c },
     );
   assert.equal((await update("accept", cookie, scope)).status, 404);

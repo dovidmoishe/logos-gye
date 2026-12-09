@@ -128,7 +128,7 @@ export async function recordBlock(
     `
   select a.id,a.last_alert_at,a.owner_alerts_at,a.partner_alerts_at from agreement_reporting_sources s join account_agreements a on a.id=s.agreement_id
   where s.gateway_account=$1 and s.registration=$2 and s.adult_policy=$3 and s.registered_at <= $4
-    and a.status='Connected' and a.scope=$5 and a.accepted_at <= $4
+    and a.reporting_device=s.device_id and a.status='Connected' and a.scope=$5 and a.accepted_at <= $4
   order by a.id for update of a,s`,
     [e.account, e.registration, e.policy, e.time, reportScope],
   );

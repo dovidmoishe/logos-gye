@@ -1,3 +1,4 @@
+import { AccountDeletionController, LegacyAuthDeletion } from "./account-deletion";
 import { ProtectionController } from "./reporting/protection";
 import "reflect-metadata";
 import { WaitlistController } from "./waitlist";
@@ -5,6 +6,7 @@ import { readFileSync } from "node:fs";
 import type { NestApplicationOptions } from "@nestjs/common";
 import { adguardResolver } from "./reporting/adguard";
 import { gatewayReceiver } from "./reporting/live";
+import { MailHealth } from "./reporting/mail-health";
 import { PartnerReportWorker } from "./reporting/mail";
 import { Agreements, AgreementsController } from "./agreements";
 import {
@@ -17,6 +19,7 @@ import {
   Patch,
   Post,
   Req,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { rateLimit } from "express-rate-limit";
@@ -71,15 +74,31 @@ class PartnerController {
     return this.partners.clear(req.workspace);
   }
 }
+@Controller("ready")
+class ReadinessController {
+  constructor(private readonly database: Database, private readonly mail: MailHealth) {}
+
+  @Get()
+  async ready() {
+    try {
+      await this.database.pool.query("select 1");
+    } catch {
+      throw new ServiceUnavailableException();
+    }
+    if (!await this.mail.ready()) throw new ServiceUnavailableException("Mail delivery is unavailable.");
+    return { ready: true };
+  }
+}
+
 @Module({
   controllers: [
     FeedController, TopicsController, OnboardingController, InteractionsController, UsersController, LibraryController,
-    WaitlistController, PartnerController,
-    AccountController, EmailAuthController,
+    WaitlistController, PartnerController, ReadinessController,
+    AccountController, AccountDeletionController, EmailAuthController,
     DeviceController,
     AgreementsController, ProtectionController,
   ],
-  providers: [SignInMail, Database, PartnerReportWorker, Partners, AccountService, Agreements, FeedService, OnboardingService,
+  providers: [MailHealth, SignInMail, LegacyAuthDeletion, Database, PartnerReportWorker, Partners, AccountService, Agreements, FeedService, OnboardingService,
     InteractionsService, UsersService, ScoringService, AffinityService, AuthGuard, AuthService,
     { provide: DATABASE, inject: [Database], useFactory: (database: Database) => database.db },
     { provide: SUPABASE_JWT_VERIFIER, useClass: SupabaseJwtVerifier }
