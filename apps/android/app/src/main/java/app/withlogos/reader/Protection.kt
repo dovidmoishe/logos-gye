@@ -21,75 +21,109 @@ internal class Protection(private val ui: ReaderActivity) {
         val control = lookup("example.com")
         val category = lookup("nudity.testcategory.com")
         return when {
-            control.isEmpty() || control.any { it.isAnyLocalAddress } || category.isEmpty() -> "unknown" to "Inconclusive. Check connectivity and try again."
-            category.all { it.isAnyLocalAddress } -> "blocked" to "The safe category test was blocked and the control domain resolved."
-            else -> "open" to "The safe category test returned a reachable address. Check your DNS or VPN selection."
+            control.isEmpty() || control.any { it.isAnyLocalAddress } || category.isEmpty() -> "unknown" to "The check was inconclusive. Check your internet connection and try again."
+            category.all { it.isAnyLocalAddress } -> "blocked" to "The filter blocked the harmless test site. The comparison site returned an address."
+            else -> "open" to "The harmless test site was reachable. Check your filter settings."
         }
     }
+    private var justChecked = false
+
     fun open(): Unit = with(ui) {
         content.setPadding(dp(17), dp(12), dp(17), dp(16))
         title("Protection")
-        val statusCard = box()
-        (statusCard.layoutParams as android.widget.LinearLayout.LayoutParams).apply { topMargin = dp(10); bottomMargin = dp(30) }
-        statusCard.setPadding(dp(20), dp(26), dp(20), dp(13))
-        val brand = row(statusCard)
-        brand.gravity = android.view.Gravity.CENTER_VERTICAL
-        brand.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.logos) }, dp(36), dp(36))
-        val words = column().apply { setPadding(dp(16), 0, 0, 0) }
-        brand.addView(words)
-        label("Logos", 14, words).setPadding(0, 0, 0, dp(2))
-        val panel = box()
-        val mode = prefs.getString("dnsMode", "")
+        val mode = prefs.getString("dnsMode", null)
         val active = DnsTunnel.running
-        label(if (active) "Filter active" else if (!mode.isNullOrEmpty()) "Filter starting" else "Filter off", 28, words)
-        label(if (DnsTunnel.usingAccount) "Logos DNS · eligible blocks can count under a partner agreement."
-            else if (active && mode == "account") "Cloudflare for Families is active. Partner block counts are paused. Reconnect with Use Logos DNS."
-            else if (active) "Cloudflare for Families filters adult and malware domains. Its blocks stay out of partner reports."
-            else "Run a safe DNS check to see whether this connection blocks the test domain.", 17, panel).apply { textSize = 18.2f }
-        divider(panel)
-        listAction("Run safe DNS check", panel) {
-            load({
-                val result = test()
-                var message = result.second
-                if (account.email != null) {
-                    val saved = runCatching { account.connect(); account.request("account/devices/check", fields("installation" to account.installation(), "outcome" to result.first)) }
-                    message += if (saved.isSuccess) " Saved to your dashboard." else " Dashboard sync failed. Try again."
-                }
-                message
-            }) { prefs.edit().putString("lastCheck", it).apply(); show(page) }
+        val status = box()
+        label("Website filter", 15, status, accent)
+        label(when {
+            active && DnsTunnel.upstreamUnavailable -> "DNS connection issue"
+            active -> "Filter is enabled"
+            mode != null -> "Filter is starting"
+            else -> "Filter is off"
+        }, 27, status)
+        label(when {
+            DnsTunnel.lockdown -> "Open Android VPN settings and turn off Block connections without VPN to restore ordinary internet access."
+            active && DnsTunnel.upstreamUnavailable -> "The VPN is on, but its latest lookup failed. Check your connection and run the filter test."
+            active && DnsTunnel.usingAccount -> "Logos DNS is selected. Eligible blocks can count in agreed partner reports."
+            active && mode == "account" -> if (account.email == null) "The family filter is on. Sign in and select Logos DNS to resume partner block counts."
+                else "The family filter is on. Select Logos DNS to resume partner block counts."
+            active -> "Cloudflare for Families is selected. Blocks stay out of partner reports."
+            mode != null -> "Android is starting the DNS connection."
+            else -> "Set up the filter to block adult websites on this phone."
+        }, 16, status)
+        when {
+            DnsTunnel.lockdown -> button("Open VPN settings", status, primary = true) { vpnSettings() }
+            active -> button(checkTitle(), status, primary = true) { checkConnection() }
+            else -> button(if (mode == null) "Set up website filter" else "Website filter settings", status, primary = true) { show(Page.FILTER) }
         }
-        sectionLabel("App and website shield")
-        listAction("Choose apps and websites") { show(Page.SHIELD) }
-        label("Selected apps and websites open a Logos pause screen. DNS filtering runs separately.", 17, tint = if (dark) color("#C2BDC5") else color("#777279")).apply { textSize = 18f; setPadding(dp(20), dp(8), dp(14), 0) }
-        prefs.getString("lastCheck", null)?.let { result ->
-            sectionLabel("Last connection check")
-            label(result, 17, box())
+        if (justChecked) prefs.getString("lastCheck", null)?.let { label(it, 15, status) }
+
+        val options = box()
+        listAction("App and website shield", options) { show(Page.SHIELD) }.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0)
+        val apps = listOf("pauseApps", "pauseCategories").any { !prefs.getStringSet(it, emptySet()).isNullOrEmpty() }
+        val sites = !prefs.getStringSet("pauseSites", emptySet()).isNullOrEmpty()
+        val details = buildList {
+            if (apps) add(if (appPauseEnabled(this@with)) "App pause on" else "App pause needs permission")
+            if (sites) add(if (active) "Website rules on" else "Website rules need the filter")
         }
-        sectionLabel("Accountability")
-        val sharing = box().apply { setPadding(dp(21), 0, dp(21), 0) }
-        if (account.email == null) {
-            listAction("Dashboard connection", sharing) { show(Page.PAIR) }.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0)
-            divider(sharing)
+        label(details.ifEmpty { listOf("No apps or websites selected") }.joinToString(" · "), 15, options)
+        divider(options)
+        listAction("Accountability partner", options) { show(Page.PARTNERS) }.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0)
+        if (active || DnsTunnel.lockdown) {
+            divider(options)
+            listAction("Website filter settings", options) { show(Page.FILTER) }.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0)
         }
-        listAction("Accountability partner", sharing) { show(Page.PARTNERS) }.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0)
-        sectionLabel("DNS settings")
+    }
+
+    private fun checkTitle() = if (account.email == null) "Test website filter" else "Test and save result"
+
+    private fun checkConnection(): Unit = with(ui) {
+        load({
+            val result = test()
+            var message = result.second
+            if (account.email != null) {
+                val saved = runCatching { account.connect(); account.request("account/devices/check", fields("installation" to account.installation(), "outcome" to result.first)) }
+                message += if (saved.isSuccess) " Saved to your dashboard." else " Dashboard sync failed. Try again."
+            }
+            message
+        }) {
+            val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date())
+            prefs.edit().putString("lastCheck", "$time · $it").apply()
+            justChecked = true
+            show(page)
+        }
+    }
+
+    fun filterSettings(): Unit = with(ui) {
+        content.setPadding(dp(17), dp(12), dp(17), dp(16))
+        title("Website filter settings")
+        val mode = prefs.getString("dnsMode", null)
+        val active = DnsTunnel.running
+        sectionLabel("DNS provider")
         val controls = box()
-        val shortcut = label("›", 24, brand, accent)
-        shortcut.gravity = android.view.Gravity.END
-        shortcut.layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
-        statusCard.contentDescription = (if (active) "Filter active" else "Filter off") + ", open DNS settings"
-        statusCard.isFocusable = true
-        statusCard.setOnClickListener {
-            controls.requestRectangleOnScreen(android.graphics.Rect(0, 0, controls.width, controls.height), false)
-            controls.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
-        }
         if (!active || mode != "family") listAction("Use family filter", controls) {
             if (mode == "account") pin.guard { prepare("family") } else prepare("family")
         }
         if (account.email != null) {
             if (!DnsTunnel.usingAccount) listAction("Use Logos DNS", controls) { prepare("account") }
-            listAction("Reconnect this phone", controls) { load({ account.connect(true) }) { notice("Phone connected to your account.") } }
-        } else listAction("Sign in for account protection", controls) { signIn(Page.PROTECTION) }
+            listAction("Reconnect this phone", controls) {
+                val owner = account.owner
+                load({
+                    val device = account.connect(true)
+                    if (mode == "account") verifyResolver(URL(device.getString("resolverURL"))) else null
+                }) { replacement ->
+                    if (account.owner == owner) {
+                        if (replacement != null && prefs.getString("dnsMode", null) == "account") {
+                            account.vault.set("resolver", replacement)
+                            if (VpnService.prepare(this) == null) startForegroundService(service)
+                            justChecked = false
+                        }
+                        show(Page.FILTER)
+                        notice("Phone reconnected to your account.")
+                    }
+                }
+            }
+        } else listAction("Sign in for account protection", controls) { signIn(Page.FILTER) }
         if (!mode.isNullOrEmpty()) listAction("Remove filter", controls) {
             if (DnsTunnel.alwaysOn) vpnSettings()
             else pin.guard { confirm("Remove DNS protection?", "Android will resume its previous DNS settings. If Always-on VPN is enabled, turn it off in Android settings first.", "Remove") { stop(); refreshSoon() } }
@@ -100,7 +134,12 @@ internal class Protection(private val ui: ReaderActivity) {
         sectionLabel("Partner PIN")
         if (pin.enabled) listAction("Remove partner PIN") { pin.remove() }
         else listAction("Set up a partner PIN") { pin.setup() }
-        label("A browser’s own secure DNS or another VPN can affect coverage.", 14)
+        sectionLabel("Connection check")
+        val diagnostics = box()
+        listAction(checkTitle(), diagnostics) { checkConnection() }
+        prefs.getString("lastCheck", null)?.let { label(it, 15, diagnostics) }
+        label("A browser’s own secure DNS or another VPN can affect coverage.", 14, diagnostics)
+        if (account.email == null) listAction("Dashboard connection") { show(Page.PAIR) }
     }
     private fun vpnSettings() = with(ui) {
         confirm("Open Android VPN settings?", "Choose Logos and turn on Always-on VPN to restart protection after reboot. Leave Block connections without VPN off so websites and other apps can connect.", "Open settings") {
@@ -108,6 +147,17 @@ internal class Protection(private val ui: ReaderActivity) {
             if (settings.resolveActivity(packageManager) != null) startActivity(settings)
             else startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
         }
+    }
+    private fun verifyResolver(endpoint: URL): String {
+        require(endpoint.protocol == "https" && endpoint.userInfo == null) { "Account DNS is unavailable." }
+        val labels = "nudity.testcategory.com".split('.')
+        val q = byteArrayOf(0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0) +
+            labels.flatMap { listOf(it.length.toByte()) + it.toByteArray().toList() }.toByteArray() + byteArrayOf(0, 0, 1, 0, 1)
+        val response = dnsExchange(endpoint, q) { error("Reconnect this phone before selecting Logos DNS.") }
+        require(response.size >= q.size + 16 && response.takeLast(6) == listOf<Byte>(0, 4, 0, 0, 0, 0)) {
+            "The resolver did not block the safe test. Try again."
+        }
+        return endpoint.toString()
     }
     private fun prepare(mode: String) = with(ui) {
         val provider = if (mode == "family") "Cloudflare for Families" else "Logos DNS"
@@ -120,13 +170,7 @@ internal class Protection(private val ui: ReaderActivity) {
                     require(url.protocol == "https" && url.userInfo == null) { "Account DNS is unavailable." }
                     url
                 } else URL(familyDns)
-                // Verify the chosen resolver before asking Android to replace an active filter.
-                val q = byteArrayOf(0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0) +
-                    "nudity.testcategory.com".split('.').flatMap { listOf(it.length.toByte()) + it.toByteArray().toList() }.toByteArray() +
-                    byteArrayOf(0, 0, 1, 0, 1)
-                val response = dnsExchange(endpoint, q)
-                require(response.size >= q.size + 16 && response.takeLast(6) == listOf<Byte>(0, 4, 0, 0, 0, 0)) { "The resolver did not block the safe test. Try again." }
-                endpoint.toString()
+                verifyResolver(endpoint)
             }) { url ->
                 if (mode == "account") account.vault.set("resolver", url)
                 pendingFilter = mode
@@ -138,13 +182,13 @@ internal class Protection(private val ui: ReaderActivity) {
     fun activate(): Unit = with(ui) {
         if (pendingFilter !in listOf("family", "account") || (pendingFilter == "account" && account.email == null)) return@with
         prefs.edit().putString("dnsMode", pendingFilter).apply()
-        pendingFilter = ""; startForegroundService(service); refreshSoon()
+        pendingFilter = ""; justChecked = false; startForegroundService(service); show(Page.PROTECTION); refreshSoon()
     }
-    fun stop() { ui.prefs.edit().remove("dnsMode").apply(); ui.stopService(service) }
-    private fun refreshSoon() { Handler(Looper.getMainLooper()).postDelayed({ if (!ui.isDestroyed && ui.page == Page.PROTECTION) ui.show(Page.PROTECTION) }, 700) }
+    fun stop() { justChecked = false; ui.prefs.edit().remove("dnsMode").apply(); ui.stopService(service) }
+    private fun refreshSoon() { Handler(Looper.getMainLooper()).postDelayed({ if (!ui.isDestroyed && ui.page in setOf(Page.PROTECTION, Page.FILTER)) ui.show(ui.page) }, 700) }
 
     fun shield(): Unit = with(ui) {
-        title("Shield")
+        title("App and website shield")
         val enabled = appPauseEnabled(this)
         val chosen = prefs.getStringSet("pauseApps", emptySet()).orEmpty()
         label("App pause", 22)

@@ -12,7 +12,7 @@ import android.view.View
 import android.widget.*
 import java.util.concurrent.Executors
 
-internal enum class Page { INTRO, HOME, CHECK, SETTINGS, AUTH, READ, TOPICS, SAVED, CHAPTER, PROTECTION, SHIELD, PARTNERS, INVITE, REPORT, PREVIEW, PAIR }
+internal enum class Page { INTRO, HOME, CHECK, SETTINGS, AUTH, READ, TOPICS, SAVED, CHAPTER, PROTECTION, FILTER, SHIELD, PARTNERS, INVITE, REPORT, PREVIEW, PAIR }
 
 class ReaderActivity : Activity() {
     internal val prefs by lazy { getSharedPreferences("logos", MODE_PRIVATE) }
@@ -71,9 +71,9 @@ class ReaderActivity : Activity() {
     }
     override fun onResume() {
         super.onResume()
-        DnsTunnel.onStateChanged = { if (page == Page.PROTECTION && !pending) show(page) }
+        DnsTunnel.onStateChanged = { if ((page == Page.PROTECTION || page == Page.FILTER) && !pending) show(page) }
         ProtectionCheckIn.changed(this)
-        if (page == Page.PROTECTION || page == Page.SHIELD) show(page)
+        if (page in setOf(Page.PROTECTION, Page.FILTER, Page.SHIELD)) show(page)
     }
     override fun onPause() { DnsTunnel.onStateChanged = null; super.onPause() }
     override fun onDestroy() { jobs.shutdownNow(); super.onDestroy() }
@@ -125,6 +125,7 @@ class ReaderActivity : Activity() {
             Page.SAVED -> reader.saved()
             Page.CHAPTER -> reader.chapter()
             Page.PROTECTION -> protection.open()
+            Page.FILTER -> protection.filterSettings()
             Page.SHIELD -> protection.shield()
             Page.PAIR -> protection.pair()
             Page.PARTNERS -> partners.open()
@@ -170,9 +171,9 @@ class ReaderActivity : Activity() {
         if (page == Page.CHECK || page == Page.SETTINGS) {
             (bar.layoutParams as LinearLayout.LayoutParams).topMargin = -dp(14)
         }
-        if (page == Page.CHAPTER || page == Page.PARTNERS) {
+        if (page in setOf(Page.CHAPTER, Page.PARTNERS, Page.FILTER, Page.SHIELD, Page.PAIR)) {
             bar.minimumHeight = dp(66)
-            backButton(bar) { show(if (page == Page.CHAPTER) Page.READ else Page.PROTECTION) }
+            backButton(bar) { show(when (page) { Page.CHAPTER -> Page.READ; Page.PAIR -> Page.FILTER; else -> Page.PROTECTION }) }
             label(value, 19, bar).apply {
                 gravity = Gravity.CENTER; typeface = font; setPadding(0, 0, 0, 0)
                 layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
@@ -291,7 +292,8 @@ class ReaderActivity : Activity() {
             Page.HOME -> super.onBackPressed()
             Page.CHAPTER, Page.TOPICS, Page.SAVED -> show(Page.READ)
             Page.INVITE, Page.REPORT, Page.PREVIEW -> show(Page.PARTNERS)
-            Page.PARTNERS, Page.SHIELD, Page.PAIR -> show(Page.PROTECTION)
+            Page.PARTNERS, Page.SHIELD, Page.FILTER -> show(Page.PROTECTION)
+            Page.PAIR -> show(Page.FILTER)
             else -> show(Page.HOME)
         }
     }

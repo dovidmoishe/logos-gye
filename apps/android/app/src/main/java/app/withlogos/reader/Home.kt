@@ -241,6 +241,10 @@ internal fun ReaderActivity.settings() {
     }
     label("Sundays around 6 PM, local time. The notification simply says “Time for a check-in.”", 16, tint = secondary).setPadding(dp(20), 0, dp(10), dp(18))
     listAction(account.email ?: "Sign in to Logos") { signIn(Page.SETTINGS) }
+    listAction("Privacy and support") {
+        val link = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://withlogos.app/privacy"))
+        try { startActivity(link) } catch (_: android.content.ActivityNotFoundException) { notice("Visit withlogos.app/privacy for help.") }
+    }
 }
 internal fun ReaderActivity.auth() {
     content.setPadding(dp(26), dp(39), dp(26), dp(18))
@@ -260,6 +264,31 @@ internal fun ReaderActivity.auth() {
             clearAccount()
             later { Api.request("auth/logout", JSONObject(), old) }
             show(Page.HOME)
+        }
+        button("Delete account") {
+            confirm("Delete your Logos account?",
+                "This removes your account, saved Scripture activity, device connections, partner agreements and reports. Private check-ins stay on this phone.",
+                "Permanently delete") {
+                val owner = account.owner
+                val installation = prefs.getString("installation.$owner", null)
+                load({
+                    account.request("account/delete", fields("confirmation" to "DELETE"))
+                    installation?.let { account.vault.set("gapToken.$it", null) }
+                    prefs.edit().remove("reading.$owner").remove("installation.$owner").apply {
+                        installation?.let { remove("connected.$it") }
+                    }.apply()
+                    runOnUiThread {
+                        if (account.session?.optJSONObject("user")?.optString("id") == owner) {
+                            ProtectionCheckIn.stop(this)
+                            clearAccount()
+                            if (!isDestroyed && !isFinishing) {
+                                show(Page.HOME)
+                                notice("Your account was deleted.")
+                            }
+                        }
+                    }
+                }) {}
+            }
         }
         return
     }

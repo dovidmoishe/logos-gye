@@ -14,6 +14,7 @@ internal class Partners(private val ui: ReaderActivity) {
     private val scope = "weekly-blocked-counts-v1"
     private val base = "account/agreements"
     private var selected = ""
+    private var renewRecipient = ""
     fun open(): Unit = with(ui) {
         content.setPadding(dp(17), dp(30), dp(17), dp(16))
         title("Accountability partner")
@@ -48,13 +49,15 @@ internal class Partners(private val ui: ReaderActivity) {
         label("Grouped blocked requests", 17, count).apply { textSize = 18.2f }.layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
         label("2", 17, count)
         divider(sample)
-        label("This example assumes coverage for the full week.", 17, sample).apply { textSize = 18.2f; breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE; setPadding(0, dp(24), dp(4), dp(6)) }
+        label("This sample counts blocked requests observed during the week. Activity between observations is unknown.", 17, sample).apply { textSize = 18.2f; breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE; setPadding(0, dp(24), dp(4), dp(6)) }
         sectionLabel("About these numbers")
-        label("Background traffic can generate requests. A request does not establish an intentional visit. This sample excludes domain names and coverage gaps.", 17, box()).apply { textSize = 18.2f; breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE }
+        label("Background traffic can generate requests. A request does not establish an intentional visit. Domain names stay private.", 17, box()).apply { textSize = 18.2f; breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE }
     }
     fun invite(): Unit = with(ui) {
         title("Invite a partner")
         val recipient = input("Partner email or pilot username", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        recipient.setText(renewRecipient)
+        renewRecipient = ""
         val consent = CheckBox(this).apply { text = "Share weekly counts from my phone"; setTextColor(ink) }
         content.addView(consent)
         recipient.addTextChangedListener(object : android.text.TextWatcher {
@@ -66,8 +69,14 @@ internal class Partners(private val ui: ReaderActivity) {
         button("Create invitation", primary = true) {
             val who = recipient.text.toString().trim()
             if (!consent.isChecked || who.isBlank()) { notice("Enter a recipient and agree to share weekly counts."); return@button }
-            change(base, fields("username" to who, "scope" to scope), "POST")
+            inviteFromPhone(base, fields("username" to who, "scope" to scope))
         }
+    }
+    private fun inviteFromPhone(path: String, body: JSONObject) {
+        ui.load({
+            body.put("deviceId", account.connect().getString("id"))
+            account.request(path, body)
+        }) { ui.show(Page.PARTNERS) }
     }
     private fun change(path: String, body: JSONObject, method: String = "PATCH") {
         ui.load({ account.request(path, body, method) }) { ui.show(Page.PARTNERS) }
@@ -81,11 +90,20 @@ internal class Partners(private val ui: ReaderActivity) {
         val status = item.getString("status")
         label(if (outgoing) recipient else owner, 20, panel)
         label((if (outgoing) "Your report" else "Their report") + " · $status", 15, panel)
-        fun respond(action: String) = change(path, fields("action" to action, "scope" to scope))
+        if (!item.isNull("reportingDeviceName")) label("Reporting phone: " + item.getString("reportingDeviceName"), 14, panel)
+        val needsRenewal = item.optBoolean("needsRenewal")
+        if (needsRenewal && status in listOf("Connected", "Pending")) {
+            label("Send a new invitation to confirm the reporting phone and recipient.", 14, panel)
+            if (outgoing) button("Renew invitation", panel) {
+                renewRecipient = recipient
+                show(Page.INVITE)
+            }
+        }
+        fun respond(action: String) = change(path, fields("action" to action, "scope" to scope, "deviceId" to item.optString("reportingDeviceId")))
         if (status == "Pending") {
             label("Expires " + day(item.getLong("expiresAt")), 14, panel)
             if (!outgoing) {
-                button("Accept weekly scope", panel) { respond("accept") }
+                if (!needsRenewal) button("Accept weekly scope", panel) { respond("accept") }
                 button("Decline", panel) { respond("decline") }
             } else button("Cancel invitation", panel) { respond("revoke") }
         } else if (status == "Connected") {
@@ -93,10 +111,10 @@ internal class Partners(private val ui: ReaderActivity) {
             if (reverse != null) label(if (reverse.optString("status") == "Connected") "Sharing both ways" else "Return invitation pending", 15, panel)
             else if (!outgoing && item.optBoolean("canShareBack")) button("Share my report too", panel) {
                 confirm("Share your weekly report?", "Invite $owner to see weekly counts from your phone.", "Send invitation") {
-                    change("$path/share-back", fields("scope" to scope), "POST")
+                    inviteFromPhone("$path/share-back", fields("scope" to scope))
                 }
             }
-            if ("@" in recipient) {
+            if (!needsRenewal && "@" in recipient) {
                 val enabled = item.optBoolean(if (outgoing) "ownerAlerts" else "partnerAlerts")
                 label("When both agree, your partner can receive at most one check-in email per hour.", 14, panel)
                 button("Check-in emails · " + if (enabled) "On" else "Off", panel) { change("$path/alerts", fields("enabled" to !enabled)) }

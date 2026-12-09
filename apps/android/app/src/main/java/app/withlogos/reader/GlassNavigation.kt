@@ -28,7 +28,7 @@ internal class GlassNavigation(
         private val pages = listOf(Page.HOME, Page.READ, Page.PROTECTION)
         private fun tab(page: Page) = when (page) {
             Page.CHAPTER, Page.SAVED -> Page.READ
-            Page.SHIELD, Page.PARTNERS, Page.REPORT, Page.PREVIEW, Page.INVITE, Page.PAIR -> Page.PROTECTION
+            Page.FILTER, Page.SHIELD, Page.PARTNERS, Page.REPORT, Page.PREVIEW, Page.INVITE, Page.PAIR -> Page.PROTECTION
             else -> page
         }
         fun contains(page: Page) = tab(page) in pages

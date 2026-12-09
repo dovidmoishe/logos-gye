@@ -50,6 +50,29 @@ class ReaderActivityTest {
         second.get().text("Psalm 23:2 · KJV")
         second.pause().stop().destroy()
     }
+    @Test fun protectionShowsStatusBeforeSetupAndAdvancedControls() {
+        val controller = Robolectric.buildActivity(ReaderActivity::class.java).setup()
+        val app = controller.get()
+        app.show(Page.PROTECTION)
+        app.text("Filter is off")
+        assertFalse(all(app.window.decorView).any { it is TextView && it.text == "Remove filter" })
+        app.text("Set up website filter").performClick()
+        assertEquals(Page.FILTER, app.page)
+        app.text("Always-on VPN settings")
+        app.text("Set up a partner PIN")
+        app.text("Dashboard connection").performClick()
+        app.onBackPressed()
+        assertEquals(Page.FILTER, app.page)
+        app.onBackPressed()
+        app.text("App and website shield").performClick()
+        assertEquals(Page.SHIELD, app.page)
+        app.text("Enable app pause")
+        app.onBackPressed()
+        app.text("Accountability partner").performClick()
+        assertEquals(Page.PARTNERS, app.page)
+        controller.pause().stop().destroy()
+    }
+
     @Test fun yesterdayStillCountsAcrossTheMonthBoundary() {
         assertEquals(2, streak(setOf("2026-10-30", "2026-10-31"), LocalDate.parse("2026-11-01")))
     }

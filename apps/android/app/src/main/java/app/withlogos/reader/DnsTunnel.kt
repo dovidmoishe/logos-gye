@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
 
 internal const val familyDns = "https://family.cloudflare-dns.com/dns-query"
-internal fun dnsExchange(url: URL, query: ByteArray, network: Network? = null): ByteArray {
+internal fun dnsExchange(url: URL, query: ByteArray, network: Network? = null, onDisconnected: (() -> Unit)? = null): ByteArray {
     require(url.protocol == "https")
     val connection = (network?.openConnection(url) ?: url.openConnection()) as HttpsURLConnection
     try {
@@ -43,6 +43,7 @@ internal fun dnsExchange(url: URL, query: ByteArray, network: Network? = null): 
             out.toByteArray()
         }
         require(answer.size >= 12 && answer[0] == query[0] && answer[1] == query[1] && answer[2].toInt() and 128 != 0)
+        if (connection.getHeaderField("X-Logos-Reporting") == "disconnected") onDisconnected?.invoke()
         return answer
     } finally { connection.disconnect() }
 }
@@ -115,6 +116,8 @@ class DnsTunnel : VpnService() {
         @Volatile internal var running = false
             private set
         @Volatile internal var usingAccount = false
+            private set
+        @Volatile internal var upstreamUnavailable = false
             private set
         @Volatile private var service: DnsTunnel? = null
         internal val lockdown get() = Build.VERSION.SDK_INT >= 29 && service?.isLockdownEnabled == true
@@ -198,6 +201,7 @@ class DnsTunnel : VpnService() {
         running = tun != null
         usingAccount = running && choice.usesAccount(now)
         val detail = when {
+            upstreamUnavailable && running -> "DNS connection issue · check your network"
             lockdown -> "Turn off Block connections without VPN in Android VPN settings."
             !running -> "Waiting to restart DNS protection…"
             usingAccount -> "Logos DNS"
@@ -217,6 +221,15 @@ class DnsTunnel : VpnService() {
         retryDelay = (retryDelay * 2).coerceAtMost(60000)
     }
 
+    private fun upstreamStatus(selected: ResolverChoice, failed: Boolean) {
+        if (upstreamUnavailable != failed) handler.post {
+            if (choice === selected && upstreamUnavailable != failed && tun != null) {
+                upstreamUnavailable = failed
+                updateStatus()
+            }
+        }
+    }
+
     private fun forward(fd: ParcelFileDescriptor) {
         val cm = getSystemService(ConnectivityManager::class.java)
         val input = FileInputStream(fd.fileDescriptor)
@@ -233,6 +246,7 @@ class DnsTunnel : VpnService() {
                 upstream.execute {
                     if (tun !== fd) return@execute
                     val local = DnsPacket.localDenial(query, getSharedPreferences("logos", 0).getStringSet("pauseSites", emptySet()).orEmpty())
+                    val selected = choice
                     val answer = local ?: runCatching {
                         val physical = cm.allNetworks.filter { net ->
                             cm.getNetworkCapabilities(net)?.let { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) &&
@@ -242,8 +256,22 @@ class DnsTunnel : VpnService() {
                             (if (c?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true) 2 else 0) +
                                 (if (c?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) 1 else 0)
                         } ?: error("No upstream connection")
-                        dnsExchange(choice.endpoint(System.currentTimeMillis() / 1000), query, physical).also { require(it.size <= buffer.size - 28) }
-                    }.getOrElse { DnsPacket.failure(query) }
+                        dnsExchange(selected.endpoint(System.currentTimeMillis() / 1000), query, physical) {
+                            handler.post {
+                                if (choice === selected && selected.accountUrl != null) {
+                                    val vault = Vault(this)
+                                    if (vault.get("resolver") == selected.accountUrl.toString()) vault.set("resolver", null)
+                                    configure()
+                                }
+                            }
+                        }.also {
+                            require(it.size <= buffer.size - 28)
+                            upstreamStatus(selected, (it[3].toInt() and 15) == 2)
+                        }
+                    }.getOrElse {
+                        upstreamStatus(selected, true)
+                        DnsPacket.failure(query)
+                    }
                     synchronized(output) { if (tun === fd) runCatching { output.write(DnsPacket.response(packet, answer)) } }
                 }
             }
@@ -261,6 +289,7 @@ class DnsTunnel : VpnService() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         running = false
+        upstreamUnavailable = false
         usingAccount = false
         service = null
         val old = tun
