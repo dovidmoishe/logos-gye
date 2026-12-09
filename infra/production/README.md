@@ -4,7 +4,9 @@ Caddy serves the public waitlist at / and the account workspace at /dashboard on
 
 ## Release
 
-After CI succeeds on main, run **Deploy Logos** from GitHub Actions. The workflow publishes Linux images to GHCR and passes their immutable digests to a forced SSH command. The production environment is limited to main. Its SSH key can invoke only the release script; the short-lived GitHub token authenticates the image pull. Database and SMTP credentials live on the VPS. The release checks service health before recording the image pair and attempts to restart the previous images if activation fails. Use backward-compatible database migrations; an image rollback cannot undo a schema change.
+**Deploy Logos** starts automatically after push CI passes on `main`. Releases run one at a time. When a queued release starts, it checks that the tested commit is still at the tip of `main`. To retry a deployment, run **Deploy Logos** on `main` from GitHub Actions. The retry checks CI for that exact commit.
+
+The workflow builds Linux images from the tested commit, publishes them to GHCR and passes their immutable digests to a forced SSH command. The production environment is limited to main. Its SSH key can invoke only the release script. The short-lived GitHub token authenticates the image pull. Database and SMTP credentials live on the VPS. The release checks service health before recording the image pair and attempts to restart the previous images if activation fails. Use backward-compatible database migrations because an image rollback cannot undo a schema change.
 
 On the host, configuration lives in `/opt/logos/infra/production`. Run the following there:
 

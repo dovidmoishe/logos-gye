@@ -1,5 +1,9 @@
 name: Deploy Logos
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -7,14 +11,49 @@ permissions:
 
 concurrency:
   group: logos-production
-  cancel-in-progress: false
+  queue: max
 
 jobs:
-  images:
-    if: github.ref == 'refs/heads/main'
+  release:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.select.outputs.sha }}
+    steps:
+      - name: Select the tested main commit
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -eu
+          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$main" != "$RELEASE_SHA" ]]; then
+            echo "::notice::Skipping $RELEASE_SHA because main has advanced to $main."
+            exit 0
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$RELEASE_SHA&per_page=1" --jq '.workflow_runs[0].conclusion')
+            if [[ "$result" != success ]]; then
+              echo "::error::Push CI must pass for $RELEASE_SHA before deployment."
+              exit 1
+            fi
+          fi
+          echo "sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: release
+    if: needs.release.outputs.sha != ''
+    runs-on: ubuntu-latest
+    permissions:
       contents: read
       packages: write
     outputs:
@@ -22,12 +61,8 @@ jobs:
       dashboard: ${{ steps.dashboard.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
-      - name: Verify CI passed for this exact commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA" --jq '.workflow_runs[0].conclusion')
-          test "$result" = success
+        with:
+          ref: ${{ needs.release.outputs.sha }}
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -41,7 +76,7 @@ jobs:
           file: infra/Dockerfile
           target: api
           push: true
-          tags: ghcr.io/dovidmoishe/logos-gye-api:${{ github.sha }}
+          tags: ghcr.io/dovidmoishe/logos-gye-api:${{ needs.release.outputs.sha }}
       - uses: docker/build-push-action@v6
         id: dashboard
         with:
@@ -49,7 +84,7 @@ jobs:
           file: infra/Dockerfile
           target: dashboard
           push: true
-          tags: ghcr.io/dovidmoishe/logos-gye-dashboard:${{ github.sha }}
+          tags: ghcr.io/dovidmoishe/logos-gye-dashboard:${{ needs.release.outputs.sha }}
 
   deploy:
     needs: images
