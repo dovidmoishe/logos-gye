@@ -1,3 +1,4 @@
+import Network
 import XCTest
 
 final class PilotUITests: XCTestCase {
@@ -111,9 +112,39 @@ final class PilotUITests: XCTestCase {
         app.launch()
         enterHomeIfNeeded(app)
         app.tabBars.buttons["Protection"].tap()
-        let accountCheck = app.buttons["Test and save result"]
-        let savesToAccount = accountCheck.exists
-        (savesToAccount ? accountCheck : app.buttons["Test website filter"]).tap()
+        let check = app.buttons.matching(NSPredicate(
+            format: "label IN %@", ["Test website filter", "Test and save result"]
+        )).firstMatch
+        guard check.waitForExistence(timeout: 6) else {
+            let detail = app.staticTexts["filterDetail"]
+            XCTFail(detail.exists ? detail.label : "The Protection tab did not offer a filter check.")
+            return
+        }
+        let monitor = NWPathMonitor()
+        monitor.start(queue: DispatchQueue(label: "logos.tests.network-path"))
+        defer { monitor.cancel() }
+        let connected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            monitor.currentPath.status == .satisfied
+        }, object: nil)
+        guard XCTWaiter.wait(for: [connected], timeout: 5) == .completed else {
+            XCTFail("The iPhone has no active network path.")
+            return
+        }
+        let path = monitor.currentPath
+        let interfaces: [(String, NWInterface.InterfaceType)] = [
+            ("wifi", .wifi), ("cellular", .cellular), ("ethernet", .wiredEthernet)
+        ]
+        let active = interfaces.filter { path.usesInterfaceType($0.1) }.map { $0.0 }
+        let evidence = XCTAttachment(string: "Active interfaces: " + active.joined(separator: ", "))
+        evidence.name = "Network path during the filter check"
+        evidence.lifetime = .keepAlways
+        add(evidence)
+        if let expected = ProcessInfo.processInfo.environment["LOGOS_TEST_INTERFACE"], !active.contains(expected) {
+            XCTFail("Expected \(expected), observed \(active)")
+            return
+        }
+        let savesToAccount = check.label == "Test and save result"
+        check.tap()
         let blocked = app.staticTexts["currentDNSCheck"].firstMatch
         XCTAssertTrue(blocked.waitForExistence(timeout: 20))
         XCTAssertTrue(blocked.label.contains("The filter blocked the harmless test site. The comparison site returned an address."))
