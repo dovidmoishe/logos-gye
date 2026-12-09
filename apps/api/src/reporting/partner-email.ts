@@ -1,6 +1,14 @@
 import nodemailer from "nodemailer";
 
+export class MailServiceUnavailable extends Error {}
+
 type Message = { to: string; subject: string; text: string; html: string; messageId: string };
+
+type Transport = {
+  send(message: Message): Promise<unknown>;
+  verify?(): Promise<boolean>;
+  close(): void;
+};
 
 const notifications = {
   "protection-unknown": ["Your partner’s phone hasn’t checked in", "Logos has gone 48 hours without a protection update from the agreed phone. It may be offline or background refresh may be delayed. Its protection status is unknown."],
@@ -20,22 +28,29 @@ export function partnerMailContent(kind: keyof typeof notifications, link: strin
   };
 }
 
-export function partnerEmailTransport(from: string, apiKey?: string, smtpUrl?: string) {
+export function partnerEmailTransport(from: string, apiKey?: string, smtpUrl?: string): Transport | undefined {
   if (apiKey && smtpUrl) throw new Error("Choose one partner email transport.");
   if (apiKey) {
     return {
       async send(message: Message) {
-        const response = await fetch("https://api.senviok.live/v1/emails", {
-          method: "POST",
-          redirect: "error",
-          signal: AbortSignal.timeout(15000),
-          headers: { authorization: "Bearer " + apiKey, "content-type": "application/json" },
-          body: JSON.stringify({ from, to: message.to, subject: message.subject, text: message.text, html: message.html }),
-        });
+        let response: Response;
+        try {
+          response = await fetch("https://api.senviok.live/v1/emails", {
+            method: "POST",
+            redirect: "error",
+            signal: AbortSignal.timeout(10000),
+            headers: { authorization: "Bearer " + apiKey, "content-type": "application/json" },
+            body: JSON.stringify({ from, to: message.to, subject: message.subject, text: message.text, html: message.html }),
+          });
+        } catch {
+          throw new MailServiceUnavailable();
+        }
+        if (response.status === 401 || response.status === 429 || response.status >= 500)
+          throw new MailServiceUnavailable();
         if (!response.ok) throw new Error("Senviok HTTP " + response.status);
         // A successful HTTP response means the provider accepted the message.
         // An unreadable receipt after acceptance should not cause a second send.
-        return (await response.json().catch(() => null))?.id as string | undefined;
+        await response.body?.cancel().catch(() => {});
       },
       close() {},
     };
@@ -49,7 +64,27 @@ export function partnerEmailTransport(from: string, apiKey?: string, smtpUrl?: s
   const transport = nodemailer.createTransport(smtp.href);
   return {
     async send(message: Message) {
-      return (await transport.sendMail({ ...message, from, to: { name: "", address: message.to } })).messageId;
+      try {
+        return (await transport.sendMail({ ...message, from, to: { name: "", address: message.to } })).messageId;
+      } catch (error) {
+        if (typeof error === "object" && error && "code" in error &&
+            ["EAUTH", "EDNS", "ECONNECTION", "ESOCKET", "ETIMEDOUT", "ETLS"].some(code => code === error.code))
+          throw new MailServiceUnavailable();
+        throw error;
+      }
+    },
+    async verify() {
+      const probe = new URL(smtp);
+      probe.searchParams.set("dnsTimeout", "3000");
+      probe.searchParams.set("connectionTimeout", "3000");
+      probe.searchParams.set("greetingTimeout", "3000");
+      probe.searchParams.set("socketTimeout", "3000");
+      const connection = nodemailer.createTransport(probe.href);
+      try {
+        return await connection.verify();
+      } finally {
+        connection.close();
+      }
     },
     close() { transport.close(); },
   };
