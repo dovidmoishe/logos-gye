@@ -11,19 +11,39 @@ extension AuthorizationStatus {
 
 enum ScreenTimePolicy {
     static let store = ManagedSettingsStore(named: .init("logos.boundaries"))
+    static let selectionKey = "logos.shield.selection"
     static let removalKey = "logos.shield.preventRemoval"
 
     static func restore() {
-        guard AuthorizationCenter.shared.authorizationStatus.permitsProtection else { return }
+        let status = AuthorizationCenter.shared.authorizationStatus
+        if status == .denied {
+            UserDefaults.standard.removeObject(forKey: selectionKey)
+            setShields(FamilyActivitySelection())
+        }
+        guard status.permitsProtection else { return }
+        if let data = UserDefaults.standard.data(forKey: selectionKey),
+           let saved = try? JSONDecoder().decode(FamilyActivitySelection.self, from: data) {
+            setShields(saved)
+        }
         store.webContent.blockedByFilter = .auto()
         store.application.denyAppRemoval = UserDefaults.standard.bool(forKey: removalKey) ? true : nil
+    }
+
+    static func setShields(_ value: FamilyActivitySelection) {
+        let apps = value.applicationTokens
+        let domains = value.webDomainTokens
+        let categories = value.categoryTokens
+        store.shield.applications = apps.isEmpty ? nil : apps
+        store.shield.webDomains = domains.isEmpty ? nil : domains
+        store.shield.applicationCategories = categories.isEmpty ? nil : .specific(categories)
+        store.shield.webDomainCategories = categories.isEmpty ? nil : .specific(categories)
     }
 }
 
 struct ScreenTimeProtection: View {
     @Environment(\.scenePhase) private var phase
     @ObservedObject private var authorization = AuthorizationCenter.shared
-    @AppStorage("logos.shield.selection") private var saved = Data()
+    @AppStorage(ScreenTimePolicy.selectionKey) private var saved = Data()
     @State private var selection = FamilyActivitySelection()
     @State private var choosing = false
     @State private var error = ""
@@ -78,7 +98,7 @@ struct ScreenTimeProtection: View {
             guard phase == .active else { return }
             if authorization.authorizationStatus.permitsProtection,
                let restored = try? JSONDecoder().decode(FamilyActivitySelection.self, from: saved) {
-                apply(restored)
+                selection = restored
             } else if authorization.authorizationStatus == .denied {
                 apply(FamilyActivitySelection())
             }
@@ -90,10 +110,7 @@ struct ScreenTimeProtection: View {
         let apps = value.applicationTokens
         let domains = value.webDomainTokens
         let categories = value.categoryTokens
-        store.shield.applications = apps.isEmpty ? nil : apps
-        store.shield.webDomains = domains.isEmpty ? nil : domains
-        store.shield.applicationCategories = categories.isEmpty ? nil : .specific(categories)
-        store.shield.webDomainCategories = categories.isEmpty ? nil : .specific(categories)
+        ScreenTimePolicy.setShields(value)
         saved = apps.isEmpty && domains.isEmpty && categories.isEmpty ? Data() : (try? JSONEncoder().encode(value)) ?? Data()
     }
 }

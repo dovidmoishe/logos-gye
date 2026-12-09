@@ -109,6 +109,9 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
     private var loginChallenge: String?
     @Published private var session: LogosSession?
     @Published private(set) var resolverURL: URL?
+    @Published private(set) var protectionIssue: String?
+    private var restoration: Task<Void, Error>?
+    var sessionExpiration: TimeInterval? { session?.expires_at }
     @Published var resume: ReadingVerse?
     @Published var live: Bool
     var email: String? { session?.user.email }
@@ -196,6 +199,9 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
         guard let loginChallenge else { throw ReaderError(message: "Request a fresh email code.") }
         let data = try await auth("verify", body: ["email": email, "token": code, "challenge": loginChallenge])
         let result = try JSONDecoder().decode(LogosSession.self, from: data)
+        // A new login must not inherit another login's resolver or background check-ins.
+        try await restoreFamilyDNS()
+        resolverURL = nil
         try SessionKeychain.save(result)
         ProtectionCheckIn.stop()
         session = result
@@ -205,33 +211,87 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
         restorePosition()
         setLive(true)
     }
-    func signOut() async throws {
-        let old = session
-        #if !targetEnvironment(simulator)
-        if UserDefaults.standard.bool(forKey: "logos.accountDNSInstalled") {
+    func restoreFamilyDNS() async throws {
+        if let restoration { try await restoration.value; return }
+        guard UserDefaults.standard.bool(forKey: "logos.accountDNSInstalled") else { return }
+        let task = Task<Void, Error> { @MainActor in
+            #if !targetEnvironment(simulator)
             let manager = NEDNSSettingsManager.shared()
             try await manager.loadFromPreferences()
             if manager.dnsSettings != nil {
                 manager.dnsSettings = ProtectionView.familiesDNS()
                 try await manager.saveToPreferences()
             }
+            #endif
             UserDefaults.standard.removeObject(forKey: "logos.accountDNSInstalled")
         }
-        #endif
+        restoration = task
+        defer { restoration = nil }
+        do { try await task.value; protectionIssue = nil }
+        catch {
+            protectionIssue = "Couldn’t switch to family DNS. Open website filter settings to try again."
+            throw error
+        }
+    }
+
+    func reconcileSession() async {
+        do {
+            let cached = try SessionKeychain.load()
+            if let cached, cached.expires_at > Date.now.timeIntervalSince1970 {
+                if session?.access_token != cached.access_token {
+                    session = cached
+                    restorePosition()
+                }
+                return
+            }
+            if cached != nil || session != nil { try clearLocalSession() }
+            else { ProtectionCheckIn.stop() }
+            try await restoreFamilyDNS()
+        } catch {
+            protectionIssue = "Check your iPhone’s DNS settings after unlocking it. Logos couldn’t finish checking your account."
+        }
+    }
+
+    private func clearLocalSession() throws {
         resolverURL = nil
         loginChallenge = nil
-        try SessionKeychain.save(nil)
         ProtectionCheckIn.stop()
         session = nil
         restorePosition()
+        try SessionKeychain.save(nil)
+    }
+
+    func signOut() async throws {
+        let old = session
+        try await restoreFamilyDNS()
+        try clearLocalSession()
         if let old { _ = try? await auth("logout", body: [:], token: old.access_token) }
+    }
+    func deleteAccount() async throws {
+        guard let base = Self.apiOrigin else { throw ReaderError(message: "Account deletion is unavailable.") }
+        let identity = owner
+        let installation = installationID()
+        let key = installationKey
+        let token = try await accessToken()
+        try await restoreFamilyDNS()
+        guard owner == identity else { throw CancellationError() }
+        var request = URLRequest(url: base.appendingPathComponent("api/account/delete"), timeoutInterval: 18)
+        request.httpMethod = "POST"
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["confirmation": "DELETE"])
+        _ = try await send(request)
+        let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: "reader.resume." + identity)
+        defaults.removeObject(forKey: key)
+        defaults.removeObject(forKey: key + ".connected")
+        if owner == identity { try await signOut() }
+        try? ProtectionCheckIn.forgetToken(for: installation)
     }
     private func accessToken() async throws -> String {
         guard let current = session else { throw ReaderError(message: "Sign in to your Logos account.") }
         guard current.expires_at > Date.now.timeIntervalSince1970 else {
-            try SessionKeychain.save(nil)
-            session = nil
-            restorePosition()
+            await reconcileSession()
             throw ReaderError(message: "Your session expired. Sign in again.")
         }
         return current.access_token
@@ -250,21 +310,32 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
         return id
     }
 
-    func connectPhone(reconnect: Bool = false) async throws {
-        guard email != nil else { return }
+    @discardableResult
+    func connectPhone(reconnect: Bool = false) async throws -> String? {
+        guard email != nil else { return nil }
         let key = installationKey + ".connected"
         var body: [String: Any] = ["installation": installationID(), "create": reconnect || !UserDefaults.standard.bool(forKey: key)]
         if let previous = previousDeviceCredential(for: Self.apiOrigin) { body["previous"] = previous }
         let identity = owner
         struct Connected: Decodable { let id: String; let resolverURL: URL? }
-        let device: Connected = try await apiRequest("account/devices/connect", method:"POST", body:body, personal:true)
+        let device: Connected
+        do { device = try await apiRequest("account/devices/connect", method:"POST", body:body, personal:true) }
+        catch let error as ReaderError {
+            if error.status == 404, identity == owner {
+                resolverURL = nil
+                protectionIssue = "This phone was disconnected. Filtering continues privately. Reconnect in website filter settings to use it for reports."
+            }
+            throw error
+        }
         guard identity == owner else { throw CancellationError() }
         // In the Mac-only stack, localhost points at the Mac, not this iPhone.
         if let url = device.resolverURL, url.scheme == "https", let host = url.host,
            !["localhost", "127.0.0.1", "::1", "[::1]"].contains(host.lowercased()) {
             resolverURL = url
         } else { resolverURL = nil }
+        protectionIssue = nil
         UserDefaults.standard.set(true, forKey:key)
+        return device.id
     }
     func saveDeviceCheck(_ result: ProbeResult) async throws {
         let identity = owner
@@ -276,7 +347,8 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
         let _: Saved = try await apiRequest("account/devices/check", method:"POST", body:["installation":installationID(),"outcome":outcome],personal:true)
     }
     func shareBack(with agreement: PartnerAgreement) async throws -> [PartnerAgreement] {
-        try await apiRequest("account/agreements/" + agreement.id.uuidString.lowercased() + "/share-back", method: "POST", body: ["scope": PartnerAgreement.scope], personal: true)
+        guard let device = try await connectPhone() else { throw ReaderError(message: "Connect this iPhone first.") }
+        return try await apiRequest("account/agreements/" + agreement.id.uuidString.lowercased() + "/share-back", method: "POST", body: ["scope": PartnerAgreement.scope, "deviceId": device], personal: true)
     }
 
     func setAlerts(for agreement: PartnerAgreement, enabled: Bool) async throws -> [PartnerAgreement] {
@@ -320,11 +392,14 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
     }
 
     func invitePartner(_ recipient: String) async throws -> [PartnerAgreement] {
-        try await apiRequest("account/agreements", method: "POST", body: ["username": recipient, "scope": PartnerAgreement.scope], personal: true)
+        guard let device = try await connectPhone() else { throw ReaderError(message: "Connect this iPhone first.") }
+        return try await apiRequest("account/agreements", method: "POST", body: ["username": recipient, "scope": PartnerAgreement.scope, "deviceId": device], personal: true)
     }
 
     func respond(to agreement: PartnerAgreement, action: String) async throws -> [PartnerAgreement] {
-        try await apiRequest("account/agreements/" + agreement.id.uuidString.lowercased(), method: "PATCH", body: ["action": action, "scope": PartnerAgreement.scope], personal: true)
+        var body = ["action": action, "scope": PartnerAgreement.scope]
+        body["deviceId"] = agreement.reportingDeviceId
+        return try await apiRequest("account/agreements/" + agreement.id.uuidString.lowercased(), method: "PATCH", body: body, personal: true)
     }
 
     private func apiRequest<T: Decodable>(_ path: String, method: String, body: [String: Any]?, personal: Bool) async throws -> T {
@@ -339,7 +414,16 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
-        let data = try await send(req)
+        let data: Data
+        do { data = try await send(req) }
+        catch let error as ReaderError {
+            if personal, error.status == 401, let token = session?.access_token,
+               req.value(forHTTPHeaderField: "Authorization") == "Bearer " + token {
+                try clearLocalSession()
+                try await restoreFamilyDNS()
+            }
+            throw error
+        }
         guard owner == initialOwner else { throw CancellationError() }
         return try JSONDecoder().decode(T.self, from: data)
     }

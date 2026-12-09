@@ -99,9 +99,17 @@ struct PilotHome: View {
         .font(.custom("Satoshi-Regular", size: 17, relativeTo: .body))
         .tint(PilotTheme.lilac)
         .environmentObject(reader)
-        .task(id: reader.owner) { try? await reader.connectPhone() }
-        .task(id: phase) {
+        .task(id: reader.sessionExpiration) {
+            guard let expiration = reader.sessionExpiration else { return }
+            do { try await Task.sleep(for: .seconds(max(0, expiration - Date.now.timeIntervalSince1970))) }
+            catch { return }
+            await reader.reconcileSession()
+        }
+        .task(id: reader.owner + (phase == .active ? ".active" : ".background")) {
             if phase == .active {
+                await reader.reconcileSession()
+                guard !Task.isCancelled else { return }
+                if reader.email != nil { _ = try? await reader.connectPhone() }
                 ScreenTimePolicy.restore()
                 ProtectionCheckIn.schedule()
                 await ProtectionCheckIn.report()
@@ -390,6 +398,7 @@ private struct PilotSettings: View {
                 } footer: { Text("Sundays at 6 PM, local time. The notification simply says “Time for a check-in.”") }
                 Section {
                     Button(account.email ?? "Sign in to Logos") { showingAccount = true }
+                    Link("Privacy and support", destination: URL(string: "https://withlogos.app/privacy")!)
                 }
             }.screenTitle("Settings").toolbar { Button("Done") { dismiss() } }.scrollContentBackground(.hidden).background(PilotTheme.canvas)
             .sheet(isPresented: $showingAccount) {

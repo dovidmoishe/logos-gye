@@ -2,9 +2,9 @@ import Darwin
 import Foundation
 
 enum ProbeResult: String {
-    case blocked = "The safe category test was blocked and the control domain resolved."
-    case open = "The safe category test returned a reachable address. Check your DNS selection and any VPN."
-    case unknown = "Inconclusive. Check connectivity, then retry."
+    case blocked = "The filter blocked the harmless test site. The comparison site returned an address."
+    case open = "The harmless test site was reachable. Check your filter settings."
+    case unknown = "The check was inconclusive. Check your internet connection and try again."
 
     static func evaluate(control: Set<String>, category: Set<String>) -> Self {
         let sinkholes: Set<String> = ["0.0.0.0", "::"]
@@ -47,7 +47,8 @@ enum ResolverProbe {
         request.setValue("application/dns-message", forHTTPHeaderField: "Content-Type")
         request.httpBody = message
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, response.mimeType == "application/dns-message",
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+              http.value(forHTTPHeaderField: "X-Logos-Reporting") != "disconnected", response.mimeType == "application/dns-message",
               data.count >= message.count + 16, data[0] == 0, data[1] == 1, data[2] & 0x80 != 0,
               data[3] & 0x0f == 0, data[6] == 0, data[7] == 1,
               data.suffix(6).elementsEqual([0, 4, 0, 0, 0, 0]) else { throw URLError(.badServerResponse) }

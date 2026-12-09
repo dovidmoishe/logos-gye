@@ -61,6 +61,15 @@ enum ProtectionCheckIn {
         return credential
     }
 
+    static func forgetToken(for installation: String) throws {
+        let key: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: identifier, kSecAttrAccount as String: installation]
+        let status = SecItemDelete(key as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw ReaderError(message: "Could not clear protection check-in settings.")
+        }
+    }
+
     @discardableResult static func report() async -> Bool {
         guard !reporting else { reportAgain = true; return false }
         reporting = true

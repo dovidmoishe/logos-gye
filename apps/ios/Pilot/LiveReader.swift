@@ -297,6 +297,7 @@ struct ReaderSignIn: View {
     @State private var sentTo: String?
     @State private var busy = false
     @State private var message = ""
+    @State private var confirmingDeletion = false
     @FocusState private var focus: Field?
 
     private enum Field { case email, code }
@@ -321,6 +322,22 @@ struct ReaderSignIn: View {
                             catch { message = error.localizedDescription }
                         }
                     }.disabled(busy)
+                    Button("Delete account", role: .destructive) { confirmingDeletion = true }
+                        .disabled(busy)
+                        .confirmationDialog("Delete your Logos account?", isPresented: $confirmingDeletion, titleVisibility: .visible) {
+                            Button("Permanently delete account", role: .destructive) {
+                                busy = true
+                                Task {
+                                    defer { busy = false }
+                                    do {
+                                        try await account.deleteAccount()
+                                        dismiss()
+                                    } catch { message = error.localizedDescription }
+                                }
+                            }
+                        } message: {
+                            Text("This removes your account, saved Scripture activity, device connections, partner agreements and reports. Private check-ins stay on this phone.")
+                        }
                     feedback
                 } else if let sentTo {
                     heading("Check your email", account.usesLocalTestInbox ? "Open Mailpit on your Mac and enter the code for " + sentTo + "." : "Enter the code sent to " + sentTo + ".")

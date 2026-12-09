@@ -146,6 +146,9 @@ struct PartnerAgreement: Decodable, Identifiable {
     let status: String
     let expiresAt: Double
     let canShareBack: Bool?
+    let reportingDeviceId: String?
+    let reportingDeviceName: String?
+    let needsRenewal: Bool?
     let ownerGap: Bool?
     let partnerGap: Bool?
     let ownerAlerts: Bool?
@@ -179,6 +182,15 @@ struct PartnerInformation: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(outgoing ? row.recipient : row.owner).font(.headline)
                             Text((outgoing ? "Your report" : "Their report") + " · " + row.status).font(.subheadline).foregroundStyle(.secondary)
+                            if let device = row.reportingDeviceName {
+                                Text("Reporting phone: " + device).font(.footnote)
+                            }
+                            if row.needsRenewal == true && ["Connected", "Pending"].contains(row.status) {
+                                Text("Send a new invitation to confirm the reporting phone and recipient.").font(.footnote)
+                                if outgoing {
+                                    Button("Renew invitation") { recipient = row.recipient; consent = false; adding = true }
+                                }
+                            }
                             if row.status == "Pending" {
                                 Text("Expires " + Date(timeIntervalSince1970: row.expiresAt / 1000).formatted(date: .abbreviated, time: .omitted)).font(.caption)
                             }
@@ -195,7 +207,7 @@ struct PartnerInformation: View {
                                         Text("Connect your iPhone to share your report back.").font(.footnote)
                                     }
                                 }
-                                if row.recipient.contains("@") {
+                                if row.recipient.contains("@") && row.needsRenewal != true {
                                     Toggle("Check-in emails", isOn: Binding(get: { approved }, set: { enabled in
                                         Task { _ = await update { try await account.setAlerts(for: row, enabled: enabled) } }
                                     }))
@@ -215,7 +227,7 @@ struct PartnerInformation: View {
                             }
                             if row.status == "Pending" && !outgoing {
                                 HStack {
-                                    Button("Accept weekly scope") { change(row, "accept") }
+                                    Button("Accept weekly scope") { change(row, "accept") }.disabled(row.needsRenewal == true)
                                     Button("Decline") { change(row, "decline") }
                                 }
                             } else if row.status == "Connected" || row.status == "Pending" {
@@ -257,10 +269,10 @@ struct PartnerInformation: View {
                     List {
                         Section("Sample · Nov 16–22") {
                             LabeledContent("Grouped blocked requests", value: "2")
-                            Text("This example assumes coverage for the full week.")
+                            Text("This sample counts blocked requests observed during the week. Activity between observations is unknown.")
                         }
                         Section("About these numbers") {
-                            Text("Background traffic can generate requests. A request does not establish an intentional visit. This sample excludes domain names and coverage gaps.")
+                            Text("Background traffic can generate requests. A request does not establish an intentional visit. Domain names stay private.")
                         }
                     }.screenTitle("Report preview")
                 }
@@ -365,7 +377,7 @@ private struct PartnerWeekView: View {
                         } else {
                             Text("No report data is available for this week.")
                         }
-                    case .awaitingFirstWeek: Text("This is the first full week covered by your agreement.")
+                    case .awaitingFirstWeek: Text("The first full calendar week after agreement is still in progress.")
                     }
                 }
             } else if let error { Text(error) } else { ProgressView("Loading report") }

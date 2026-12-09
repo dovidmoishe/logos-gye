@@ -62,10 +62,18 @@ final class PilotUITests: XCTestCase {
 
     func testShieldControlInProtection() {
         let app = XCUIApplication()
-        app.launchArguments = ["-homeIntroductionComplete", "YES"]
+        app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO", "-lastDNSCheck", "Earlier connection check"]
         app.launch()
         enterHomeIfNeeded(app)
         app.tabBars.buttons["Protection"].tap()
+        let overview = XCTAttachment(screenshot: app.screenshot())
+        overview.name = "Protection overview"
+        overview.lifetime = .keepAlways
+        add(overview)
+        XCTAssertFalse(app.staticTexts["savedDNSCheck"].exists)
+        XCTAssertFalse(app.buttons["Enable Screen Time shield"].exists)
+        XCTAssertFalse(app.buttons["Remove configuration"].exists)
+        app.buttons["shieldSettings"].tap()
         XCTAssertTrue(app.buttons["Enable Screen Time shield"].exists || app.buttons["Choose apps and websites"].exists)
         app.buttons["Set a Screen Time passcode with a partner"].tap()
         let recovery = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Apple Account recovery")).firstMatch
@@ -74,7 +82,14 @@ final class PilotUITests: XCTestCase {
             app.swipeUp()
         }
         XCTAssertTrue(recovery.exists)
-        XCTAssertTrue(app.navigationBars["Protection"].exists)
+        app.navigationBars["App and website shield"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Protection"].waitForExistence(timeout: 3))
+        #if targetEnvironment(simulator)
+        app.buttons["Website filter settings"].tap()
+        XCTAssertTrue(app.navigationBars["Website filter settings"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Coverage and troubleshooting"].exists)
+        XCTAssertEqual(app.staticTexts["savedDNSCheck"].label, "Earlier connection check")
+        #endif
     }
 
     func testFamiliesProfileExplainsReportingOnPhone() throws {
@@ -96,12 +111,12 @@ final class PilotUITests: XCTestCase {
         app.launch()
         enterHomeIfNeeded(app)
         app.tabBars.buttons["Protection"].tap()
-        let accountCheck = app.buttons["Run and save safe check"]
+        let accountCheck = app.buttons["Test and save result"]
         let savesToAccount = accountCheck.exists
-        (savesToAccount ? accountCheck : app.buttons["Run safe DNS check"]).tap()
+        (savesToAccount ? accountCheck : app.buttons["Test website filter"]).tap()
         let blocked = app.staticTexts["currentDNSCheck"].firstMatch
         XCTAssertTrue(blocked.waitForExistence(timeout: 20))
-        XCTAssertTrue(blocked.label.contains("The safe category test was blocked and the control domain resolved."))
+        XCTAssertTrue(blocked.label.contains("The filter blocked the harmless test site. The comparison site returned an address."))
         if savesToAccount { XCTAssertTrue(app.staticTexts["Check saved to your account."].waitForExistence(timeout: 12)) }
     }
 
@@ -113,6 +128,7 @@ final class PilotUITests: XCTestCase {
         app.launch()
         enterHomeIfNeeded(app)
         app.tabBars.buttons["Protection"].tap()
+        app.buttons["Website filter settings"].tap()
         guard app.buttons["Dashboard connection"].exists else { throw XCTSkip("Legacy pairing requires a guest session.") }
         app.buttons["Dashboard connection"].tap()
         let forget = app.buttons["Forget connection"]
@@ -323,6 +339,42 @@ final class PilotUITests: XCTestCase {
         app.buttons[email].tap()
         app.buttons["Sign out"].tap()
         XCTAssertTrue(options.waitForExistence(timeout: 8))
+    }
+
+    func testDeleteSyntheticAccount() throws {
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.environment["LOGOS_TEST_MAILPIT"] == "1" else {
+            throw XCTSkip("Requires the isolated local API and Mailpit.")
+        }
+        let email = "delete-" + UUID().uuidString.lowercased() + "@example.test"
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO"]
+        app.launch()
+        app.buttons["Settings"].tap()
+        let signIn = app.buttons["Sign in to Logos"]
+        try XCTSkipUnless(signIn.waitForExistence(timeout: 4), "Requires a signed-out simulator.")
+        signIn.tap()
+        app.textFields["Email"].tap()
+        app.textFields["Email"].typeText(email)
+        app.buttons["Send code"].tap()
+        let code = app.textFields["Email code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 8))
+        code.tap()
+        code.typeText(try readLocalEmailCode(sentTo: email))
+        app.buttons["Verify code"].tap()
+        let account = app.buttons[email]
+        XCTAssertTrue(account.waitForExistence(timeout: 8))
+        account.tap()
+        app.buttons["Delete account"].tap()
+        app.buttons["Permanently delete account"].tap()
+        XCTAssertTrue(signIn.waitForExistence(timeout: 12))
+        app.terminate()
+        app.launch()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(signIn.waitForExistence(timeout: 5))
+        #else
+        throw XCTSkip("Uses a synthetic simulator account.")
+        #endif
     }
 
     private func readLocalEmailCode(sentTo email: String) throws -> String {
