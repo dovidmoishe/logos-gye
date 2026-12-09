@@ -14,6 +14,8 @@ Open **Read** for live Scripture. If you previously chose the offline sample, ta
 
 For a physical Debug build, run `infra/dev-reader-mac.sh` from the repository root, then build the Logos scheme. This starts Nest on port 3443, creates a local development certificate and writes the Mac hostname and certificate fingerprint into the Debug configuration. Keep the Mac and phone on the same Wi-Fi and allow local network access when prompted. For a release build, set LOGOS_READER_API to the deployed HTTPS API origin. A simulator can use a local API on port 3001.
 
+In **Protection → Enable Screen Time shield**, iOS authorization turns on Apple’s automatic adult website filter. **Prevent deleting any app** is optional and applies to the whole phone. Open **Set a Screen Time passcode with a partner** for the Settings steps and recovery options. A personal device owner can still revoke Logos authorization.
+
 **Protection** shows the DNS configuration and timestamped safe-check result. The setup screen explains the resolver before requesting approval. Signed-in phones connect to the account automatically. **Run and save safe check** saves the outcome to Devices. Guest users can still use an existing dashboard pairing. **Accountability partner** lets a signed-in reader invite someone, review the scope, respond to invitations, open a connected agreement’s weekly report, or revoke access. Guests can preview the report.
 
 Urbanist SemiBold is bundled under the SIL Open Font License. On the first build per DerivedData configuration, Xcode downloads unmodified Satoshi Regular from Fontshare for app embedding, then caches it. Both license texts ship with the app.

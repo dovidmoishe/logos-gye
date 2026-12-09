@@ -19,13 +19,14 @@ import { randomUUID } from "node:crypto";
 import { AccountService } from "./accounts";
 import { Database } from "./db/connection";
 import {
-  accounts,
+  accounts, devices,
   agreements,
   partnerMail,
   reportingSources,
   weeklyReports,
 } from "./db/schema";
 
+import { digest } from "./session";
 import { isMailbox } from "./reporting/mail";
 import { day, week, monday, reportScope as scope } from "./reporting/week";
 
@@ -70,6 +71,8 @@ export class Agreements {
           and exists (select 1 from devices where owner=${user.id} and (installation_id is not null or credential_digest is not null))) is true`,
         recipient: sql<string>`coalesce(${recipient.username}, ${agreements.inviteAddress})`,
         createdAt: agreements.createdAt,
+        ownerGap: sql<boolean>`${agreements.ownerGapAt} is not null`,
+        partnerGap: sql<boolean>`${agreements.partnerGapAt} is not null`,
         ownerAlerts: sql<boolean>`${agreements.ownerAlertsAt} is not null`,
         partnerAlerts: sql<boolean>`${agreements.partnerAlertsAt} is not null`,
         status: agreements.status,
@@ -213,6 +216,37 @@ export class Agreements {
     return this.list(user);
   }
 
+  async setGapAlerts(user: Party, id: string, enabled: unknown, installation?: unknown, token?: unknown) {
+    if (typeof enabled !== "boolean") throw new BadRequestException("Choose a protection-gap preference.");
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx.select().from(agreements).where(and(eq(agreements.id, id),
+        eq(agreements.status, "Connected"), eq(agreements.scope, scope),
+        or(eq(agreements.owner, user.id), eq(agreements.recipient, user.id)))).for("update");
+      if (!row) throw new NotFoundException("Agreement unavailable.");
+      if (enabled && !isMailbox(row.inviteAddress)) throw new BadRequestException("An email address is required.");
+      const owner = row.owner === user.id;
+      const field = owner ? "ownerGapAt" : "partnerGapAt";
+      if ((row[field] != null) === enabled) return;
+      let gapDevice = row.gapDevice;
+      if (owner && enabled) {
+        if (typeof installation !== "string" || typeof token !== "string" ||
+            !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(token))
+          throw new BadRequestException("Enable gap emails on the iPhone you want to monitor.");
+        const [device] = await tx.update(devices).set({ protectionDigest: digest(token) })
+          .where(and(eq(devices.owner, user.id), eq(devices.installationId, installation)))
+          .returning({id: devices.id});
+        if (!device) throw new NotFoundException("Connect this iPhone first.");
+        gapDevice = device.id;
+      }
+      await tx.update(agreements).set({ [field]: enabled ? Date.now() : null,
+        gapDevice: owner && !enabled ? null : gapDevice, gapSeenAt: null, gapStatus: null,
+        gapNotice: null, gapNoticeAt: null }).where(eq(agreements.id, id));
+      await tx.delete(partnerMail).where(and(eq(partnerMail.agreementId, id),
+        inArray(partnerMail.kind, ["protection-off", "protection-unknown"])));
+    });
+    return this.list(user);
+  }
+
   async liveReport(user: Party, id: string) {
     const start = monday(Date.now());
     const {
@@ -329,7 +363,7 @@ export class Agreements {
       const changed = await tx
         .update(agreements)
         .set({
-          ...(action === "revoke" ? {} : { recipient: user.id }),
+          ...(action === "revoke" ? { gapDevice: null, ownerGapAt: null, partnerGapAt: null, gapSeenAt: null, gapNotice: null, gapNoticeAt: null, gapStatus: null } : { recipient: user.id }),
           ...(action === "accept" ? { acceptedAt: Date.now() } : {}),
           status:
             action === "accept"
@@ -379,6 +413,10 @@ export class AgreementsController {
       id,
       enabled,
     );
+  }
+  @Patch(":id/protection-gaps") async gaps(@Req() req: Request, @Param("id") id: string,
+    @Body() body: Record<string, unknown>) {
+    return this.agreements.setGapAlerts(await this.accounts.owner(req), id, body.enabled, body.installation, body.token);
   }
   @Get(":id/activity") async activity(
     @Req() req: Request,

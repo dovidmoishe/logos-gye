@@ -1,3 +1,4 @@
+import FamilyControls
 import SwiftUI
 import UserNotifications
 
@@ -40,6 +41,8 @@ struct PilotHome: View {
     @State private var sheet: HomeSheet?
     @AppStorage("introAccountPending") private var accountPending = false
     @State private var replay = false
+    @Environment(\.scenePhase) private var phase
+    @ObservedObject private var authorization = AuthorizationCenter.shared
     @StateObject private var reader = ReaderAccount()
     @State private var readerPath = NavigationPath()
 
@@ -97,6 +100,17 @@ struct PilotHome: View {
         .tint(PilotTheme.lilac)
         .environmentObject(reader)
         .task(id: reader.owner) { try? await reader.connectPhone() }
+        .task(id: phase) {
+            if phase == .active {
+                ScreenTimePolicy.restore()
+                ProtectionCheckIn.schedule()
+                await ProtectionCheckIn.report()
+            }
+        }
+        .onChange(of: authorization.authorizationStatus) { _, _ in
+            ScreenTimePolicy.restore()
+            Task { await ProtectionCheckIn.report() }
+        }
         .preferredColorScheme(dark ? .dark : .light)
     }
 

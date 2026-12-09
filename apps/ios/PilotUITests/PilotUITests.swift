@@ -26,7 +26,7 @@ final class PilotUITests: XCTestCase {
         capture("chapter")
         app.tabBars.buttons["Protection"].tap()
         capture("protection")
-        app.buttons["Accountability partner"].tap()
+        openAccountabilityPartner(app)
         capture("partners")
         app.buttons["Preview weekly report"].tap()
         capture("preview")
@@ -51,6 +51,15 @@ final class PilotUITests: XCTestCase {
         capture("email")
     }
 
+    private func openAccountabilityPartner(_ app: XCUIApplication) {
+        let link = app.buttons["Accountability partner"]
+        for _ in 0..<4 {
+            if link.exists && link.isHittable { break }
+            app.swipeUp()
+        }
+        link.tap()
+    }
+
     func testShieldControlInProtection() {
         let app = XCUIApplication()
         app.launchArguments = ["-homeIntroductionComplete", "YES"]
@@ -58,6 +67,13 @@ final class PilotUITests: XCTestCase {
         enterHomeIfNeeded(app)
         app.tabBars.buttons["Protection"].tap()
         XCTAssertTrue(app.buttons["Enable Screen Time shield"].exists || app.buttons["Choose apps and websites"].exists)
+        app.buttons["Set a Screen Time passcode with a partner"].tap()
+        let recovery = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Apple Account recovery")).firstMatch
+        for _ in 0..<3 {
+            if recovery.exists { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(recovery.exists)
         XCTAssertTrue(app.navigationBars["Protection"].exists)
     }
 
@@ -169,7 +185,7 @@ final class PilotUITests: XCTestCase {
         app.launch()
         enterHomeIfNeeded(app)
         app.tabBars.buttons["Protection"].tap()
-        app.buttons["Accountability partner"].tap()
+        openAccountabilityPartner(app)
         let signIn = app.buttons["Sign in to manage partners"]
         if signIn.waitForExistence(timeout: 2) {
             signIn.tap()
@@ -284,7 +300,7 @@ final class PilotUITests: XCTestCase {
         app.launch()
         if useInbox {
             app.tabBars.buttons["Protection"].tap()
-            app.buttons["Accountability partner"].tap()
+            openAccountabilityPartner(app)
             app.buttons["Add partner"].tap()
             let partner = "partner-" + UUID().uuidString.prefix(8).lowercased() + "@example.test"
             let field = app.textFields["Partner email or pilot username"]
@@ -379,7 +395,7 @@ final class PilotUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[reference].isHittable)
         app.tabBars.buttons["Protection"].tap()
         XCTAssertTrue(app.navigationBars["Protection"].waitForExistence(timeout: 3))
-        app.buttons["Accountability partner"].tap()
+        openAccountabilityPartner(app)
         app.buttons["Preview weekly report"].tap()
         XCTAssertTrue(app.navigationBars["Report preview"].exists)
     }

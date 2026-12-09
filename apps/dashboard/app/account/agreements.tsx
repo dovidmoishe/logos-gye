@@ -22,6 +22,8 @@ type Agreement = {
   owner: string;
   recipient: string;
   ownerAlerts: boolean;
+  ownerGap: boolean;
+  partnerGap: boolean;
   partnerAlerts: boolean;
   canShareBack?: boolean;
   expiresAt: number;
@@ -341,6 +343,20 @@ export function AccountAgreements({
                   {row.ownerAlerts && row.partnerAlerts
                     ? "Both agreed. The partner can receive at most one check-in email per hour. Additional blocks still count."
                     : "When both agree, share this week’s observed count and email the partner after a filter block. Up to one email per hour."}
+                </small>
+                <label className="consent">
+                  <input type="checkbox" disabled={busy || (outgoing && !row.ownerGap)}
+                    checked={outgoing ? row.ownerGap : row.partnerGap}
+                    onChange={(event) => {
+                      const enabled = event.target.checked;
+                      void run(() => api.patch("/agreements/" + row.id + "/protection-gaps", { enabled }));
+                    }} />
+                  Protection-gap emails
+                </label>
+                <small>
+                  {outgoing && !row.ownerGap && "Enable this on the iPhone you want to monitor. "}
+                  When both agree, the partner receives an email if Logos DNS or Screen Time access is off,
+                  or after 48 hours without an update. An offline phone or delayed background refresh can cause a missed update.
                 </small>
               </div>
             )}

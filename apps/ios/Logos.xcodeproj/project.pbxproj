@@ -10,6 +10,7 @@
 		19A98069E8C60EC3DBA3F115 /* ShieldConfigurationExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1333D58EF25622E71F241D /* ShieldConfigurationExtension.swift */; };
 		1C4006E4CACACBFCB64035B5 /* FFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 16D36E874566AAFE23A61FF6 /* FFL.txt */; };
 		2460254EA46DE9409CAA024E /* ScreenTimeProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67F227485DE13E8B92838E8A /* ScreenTimeProtection.swift */; };
+		8F0010AA1BB0000000000001 /* ProtectionCheckIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F0010AA1BB0000000000002 /* ProtectionCheckIn.swift */; };
 		256FF4D5E8CBEF9B4DA112F3 /* Urbanist-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 8D6138A30F1285528FD812ED /* Urbanist-SemiBold.ttf */; };
 		2AA23A5CC2F1B6B668342741 /* PilotHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = E96BA6119FE799F4906A1845 /* PilotHome.swift */; };
 		324A7748FBE66E4D1DA4FF6C /* LogosShield.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 305784DE51F49BD2B65D6C49 /* LogosShield.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -72,6 +73,7 @@
 		44CF23A1B95EC08CD0CCA92C /* PilotUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PilotUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D966B3760875950B62537C4 /* Logos.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Logos.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		67F227485DE13E8B92838E8A /* ScreenTimeProtection.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenTimeProtection.swift; sourceTree = "<group>"; };
+		8F0010AA1BB0000000000002 /* ProtectionCheckIn.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProtectionCheckIn.swift; sourceTree = "<group>"; };
 		69B8DA12E5D3E2431D068831 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		8D6138A30F1285528FD812ED /* Urbanist-SemiBold.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Urbanist-SemiBold.ttf"; sourceTree = "<group>"; };
 		9408F712AE4BA360445740DC /* OFL.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = OFL.txt; sourceTree = "<group>"; };
@@ -132,6 +134,7 @@
 				94E571CFAB4D2774884F40D0 /* Fonts */,
 				055446FF760C5E281BF5FF6D /* DashboardConnection.swift */,
 				67F227485DE13E8B92838E8A /* ScreenTimeProtection.swift */,
+				8F0010AA1BB0000000000002 /* ProtectionCheckIn.swift */,
 			);
 			path = Pilot;
 			sourceTree = "<group>";
@@ -356,6 +359,7 @@
 				D2A1501CA30447E290D63003 /* LiveReader.swift in Sources */,
 				BEDA77304C7654CAFCD39CA3 /* DashboardConnection.swift in Sources */,
 				2460254EA46DE9409CAA024E /* ScreenTimeProtection.swift in Sources */,
+				8F0010AA1BB0000000000001 /* ProtectionCheckIn.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

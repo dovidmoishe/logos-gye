@@ -1,0 +1,71 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const { createApp } = require("../dist/main");
+const { Database } = require("../dist/db/connection");
+const { AccountService } = require("../dist/accounts");
+const { Agreements } = require("../dist/agreements");
+const { queueProtectionGaps } = require("../dist/reporting/protection");
+const { reportScope, day } = require("../dist/reporting/week");
+
+test("gap emails require mutual device-specific consent, distinguish missing updates, and stop on withdrawal", async t => {
+  const app = await createApp({ logger: false });
+  await app.listen(0, "127.0.0.1");
+  const db = app.get(Database);
+  const service = app.get(AccountService);
+  const agreements = app.get(Agreements);
+  const party = () => ({ id: randomUUID(), username: randomUUID() + "@example.test" });
+  const owner = party(), partner = party();
+  t.after(async () => {
+    await db.pool.query("delete from accounts where id=any($1)", [[owner.id, partner.id]]);
+    await app.close();
+  });
+  for (const user of [owner, partner]) await db.pool.query(
+    "insert into accounts(id,username,password_hash) values ($1,$2,'fixture')", [user.id,user.username]);
+  const installation = randomUUID(), token = randomUUID();
+  await service.connectInstallation(owner.id, installation, true, null);
+  const [row] = await agreements.invite(owner, partner.username, reportScope);
+  await agreements.respond(partner, row.id, "accept", reportScope);
+  const base = (await app.getUrl()) + "/api/device/protection";
+  const report = (status, credential = token) => fetch(base, {method:"POST",
+    headers: {"content-type":"application/json", authorization:"Bearer " + credential}, body: JSON.stringify({status})});
+  const permission = async () => (await fetch(base, {headers:{authorization:"Bearer " + token}})).json();
+  const state = async () => (await db.pool.query("select gap_seen_at, gap_status from account_agreements where id=$1", [row.id])).rows[0];
+  await agreements.setAlerts(owner, row.id, true);
+  await agreements.setAlerts(partner, row.id, true);
+  assert.deepEqual(await permission(), {enrolled:false, active:false});
+  await assert.rejects(agreements.setGapAlerts(owner, row.id, true, randomUUID(), token));
+  await agreements.setGapAlerts(owner, row.id, true, installation, token);
+  await report("off");
+  assert.equal((await state()).gap_seen_at, null);
+  await agreements.setGapAlerts(partner, row.id, true);
+  assert.deepEqual(await permission(), {enrolled:true, active:true});
+  assert.equal((await report("invalid")).status, 400);
+  await report("off", randomUUID());
+  assert.equal((await state()).gap_seen_at, null);
+  for (const reply of await Promise.all([report("off"), report("off")])) assert.equal(reply.status, 201);
+  assert.equal((await state()).gap_status, "off");
+  const jobs = async () => (await db.pool.query(
+    "select kind from partner_mail where agreement_id=$1 order by period", [row.id])).rows.map(job => job.kind);
+  assert.deepEqual(await jobs(), ["protection-off"]);
+  await report("on");
+  const now = Date.now();
+  await db.pool.query("update account_agreements set gap_seen_at=$1 where id=$2", [now-2*day+5000,row.id]);
+  await db.db.execute(queueProtectionGaps(now));
+  assert.deepEqual(await jobs(), ["protection-off"]);
+  await db.pool.query("update account_agreements set gap_seen_at=$1,gap_notice_at=null where id=$2", [now-2*day-1000,row.id]);
+  await Promise.all([db.db.execute(queueProtectionGaps(now)), db.db.execute(queueProtectionGaps(now))]);
+  assert.deepEqual((await jobs()).sort(), ["protection-off", "protection-unknown"]);
+  await report("on");
+  await db.pool.query("update account_agreements set gap_notice_at=null where id=$1", [row.id]);
+  await report("off");
+  await agreements.setGapAlerts(partner, row.id, false);
+  assert.deepEqual(await jobs(), []);
+  assert.deepEqual(await permission(), {enrolled:true, active:false});
+  assert.equal((await state()).gap_seen_at, null);
+  await agreements.setGapAlerts(partner, row.id, true);
+  await report("off");
+  await agreements.respond(owner, row.id, "revoke");
+  assert.deepEqual(await jobs(), []);
+  assert.deepEqual(await permission(), {enrolled:false, active:false});
+});

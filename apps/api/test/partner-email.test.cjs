@@ -10,7 +10,7 @@ test("Senviok receives visible HTML and plain text for every partner notificatio
     sent.push(JSON.parse(options.body));
     return Response.json({ id: "receipt" });
   });
-  for (const kind of ["invitation", "check-in", "weekly"]) {
+  for (const kind of ["invitation", "check-in", "weekly", "protection-off", "protection-unknown"]) {
     await transport.send({ ...partnerMailContent(kind, link), to: "partner@example.test", messageId: kind });
     const { text, html } = sent.at(-1);
     const [body, destination] = text.split("\n\n");

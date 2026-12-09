@@ -1,3 +1,4 @@
+import { ProtectionController } from "./reporting/protection";
 import "reflect-metadata";
 import { WaitlistController } from "./waitlist";
 import { readFileSync } from "node:fs";
@@ -76,7 +77,7 @@ class PartnerController {
     WaitlistController, PartnerController,
     AccountController, EmailAuthController,
     DeviceController,
-    AgreementsController,
+    AgreementsController, ProtectionController,
   ],
   providers: [SignInMail, Database, PartnerReportWorker, Partners, AccountService, Agreements, FeedService, OnboardingService,
     InteractionsService, UsersService, ScoringService, AffinityService, AuthGuard, AuthService,

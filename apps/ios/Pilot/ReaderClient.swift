@@ -197,7 +197,11 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
         let data = try await auth("verify", body: ["email": email, "token": code, "challenge": loginChallenge])
         let result = try JSONDecoder().decode(LogosSession.self, from: data)
         try SessionKeychain.save(result)
+        ProtectionCheckIn.stop()
         session = result
+        if (try? ProtectionCheckIn.token(for: installationID(), create: false)) != nil {
+            ProtectionCheckIn.activate(installationID())
+        }
         restorePosition()
         setLive(true)
     }
@@ -217,6 +221,7 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
         resolverURL = nil
         loginChallenge = nil
         try SessionKeychain.save(nil)
+        ProtectionCheckIn.stop()
         session = nil
         restorePosition()
         if let old { _ = try? await auth("logout", body: [:], token: old.access_token) }
@@ -277,6 +282,32 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
     func setAlerts(for agreement: PartnerAgreement, enabled: Bool) async throws -> [PartnerAgreement] {
         try await apiRequest("account/agreements/" + agreement.id.uuidString.lowercased() + "/alerts", method:"PATCH", body:["enabled":enabled],personal:true)
     }
+    func setGapAlerts(for agreement: PartnerAgreement, enabled: Bool) async throws -> [PartnerAgreement] {
+        var body: [String: Any] = ["enabled": enabled]
+        let installation = installationID()
+        let enrolling = enabled && agreement.owner.lowercased() == email?.lowercased()
+        if enrolling {
+            #if targetEnvironment(simulator)
+            throw ReaderError(message: "Enable protection-gap emails on the iPhone you want to monitor.")
+            #else
+            try await connectPhone()
+            try Task.checkCancellation()
+            guard installation == installationID() else { throw CancellationError() }
+            body["installation"] = installation
+            body["token"] = try ProtectionCheckIn.token(for: installation, create: true)
+            #endif
+        }
+        let rows: [PartnerAgreement] = try await apiRequest("account/agreements/" + agreement.id.uuidString.lowercased()
+            + "/protection-gaps", method: "PATCH", body: body, personal: true)
+        if enrolling {
+            ProtectionCheckIn.activate(installation)
+            await ProtectionCheckIn.report()
+        } else if !rows.contains(where: { $0.owner.lowercased() == email?.lowercased() && $0.ownerGap == true && $0.status == "Connected" }) {
+            ProtectionCheckIn.stop()
+        }
+        return rows
+    }
+
     func activity(for agreement: PartnerAgreement) async throws -> PartnerActivity {
         try await apiRequest("account/agreements/" + agreement.id.uuidString.lowercased() + "/activity",method:"GET",body:nil,personal:true)
     }

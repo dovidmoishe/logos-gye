@@ -39,6 +39,12 @@ For a deployment with Gateway DNS Logpush, configure a trusted HTTPS destination
 
 The local development stack captures mail in Mailpit and listens on the Mac. A production Logpush job needs a provider-reachable HTTPS destination and a workspace entitled to export `gateway_dns`. Viewing DNS logs in the dashboard and delivering those logs to Logos are separate capabilities. [Cloudflare HTTP destinations](https://developers.cloudflare.com/logs/logpush/logpush-job/enable-destinations/http/) · [Gateway logging](https://developers.cloudflare.com/cloudflare-one/insights/logs/dashboard-logs/gateway-logs/)
 
+## iPhone protection-gap emails
+
+In a connected agreement, the owner enables **Protection-gap emails** on the iPhone to monitor. The recipient can agree in Logos or in the dashboard. The iPhone checks for mutual consent before sending its combined DNS selection and Screen Time authorization status. It checks when Logos opens and requests a background refresh after six hours. iOS controls when background refresh runs. A settings check cannot establish which resolver handled every request.
+
+An observed off setting can trigger an email. After 48 hours without a confirmed update, the server can email that the phone’s status is unknown, including when the phone is offline. Ongoing gaps of the same kind trigger one notice, with at most one new notice per hour per agreement. Either person can withdraw consent to clear the stored status and cancel queued gap emails.
+
 ## Local AdGuard pilot
 
 The Mac email-test stack starts AdGuard Home on its private container network. It downloads HaGeZi’s NSFW list (ID 1001), disables AdGuard query logs and statistics, and forwards allowed requests to Cloudflare’s malware-filtering resolver. The Logos API exposes DNS over HTTPS at a signed, device-specific URL returned by the authenticated device connection. Disconnecting the device invalidates that URL. Keep URL paths out of reverse proxy access and error logs.

@@ -146,6 +146,8 @@ struct PartnerAgreement: Decodable, Identifiable {
     let status: String
     let expiresAt: Double
     let canShareBack: Bool?
+    let ownerGap: Bool?
+    let partnerGap: Bool?
     let ownerAlerts: Bool?
     let partnerAlerts: Bool?
 }
@@ -198,6 +200,16 @@ struct PartnerInformation: View {
                                         Task { _ = await update { try await account.setAlerts(for: row, enabled: enabled) } }
                                     }))
                                     Text(approved && otherApproved ? "Both agreed. The partner can receive at most one check-in email per hour. Additional blocks still count." : "When both agree, share this week’s observed count and send the partner at most one check-in email per hour.").font(.footnote)
+                                    Toggle("Protection-gap emails", isOn: Binding(get: {
+                                        (outgoing ? row.ownerGap : row.partnerGap) == true
+                                    }, set: { enabled in
+                                        Task { _ = await update { try await account.setGapAlerts(for: row, enabled: enabled) } }
+                                    }))
+                                    Text("When both agree, the selected iPhone checks in with Logos. The partner gets an email if Logos DNS or Screen Time access is off, or if 48 hours pass without an update. iOS may delay background checks. Browsing activity stays private.")
+                                        .font(.footnote)
+                                    if row.ownerGap == true || row.partnerGap == true {
+                                        Text(row.ownerGap == true && row.partnerGap == true ? "Both agreed to gap emails." : "Waiting for the other person to agree.").font(.footnote)
+                                    }
                                 }
                                 NavigationLink("View weekly report") { PartnerWeekView(agreement: row) }
                             }

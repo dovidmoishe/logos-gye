@@ -9,6 +9,7 @@ struct PilotApp: App {
         do { try ReaderAccount.applyRequestedLocalRefresh() }
         catch { print("Local refresh pending: " + error.localizedDescription) }
         #endif
+        ProtectionCheckIn.register()
         for (name, ext) in [("Urbanist-SemiBold","ttf"), ("Satoshi-Regular","otf")] {
             if let url = Bundle.main.url(forResource: name, withExtension: ext) {
                 CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
@@ -204,6 +205,7 @@ struct ProtectionView: View {
                 UserDefaults.standard.set(!remove && resolver != nil, forKey: "logos.accountDNSInstalled")
                 result = ""
                 await refresh()
+                await ProtectionCheckIn.report()
             } catch {
                 await refresh()
                 syncStatus = "Couldn’t update DNS. " + error.localizedDescription

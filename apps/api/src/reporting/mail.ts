@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { join } from "node:path";
 import { access } from "node:fs/promises";
+import { queueProtectionGaps } from "./protection";
 import { alertCooldown } from "./live";
 import { publishHostedWeek } from "./hosted-week";
 import { importWeek } from "./gateway";
@@ -30,6 +31,7 @@ export class PartnerReportWorker
   private transport?: ReturnType<typeof partnerEmailTransport>;
   private link = "";
   private nextCleanup = 0;
+  private nextGapScan = 0;
   private nextImport = 0;
 
   onApplicationBootstrap() {
@@ -68,6 +70,10 @@ export class PartnerReportWorker
   }
   private async drain() {
     const now = Date.now();
+    if (now >= this.nextGapScan) {
+      await this.database.db.execute(queueProtectionGaps(now));
+      this.nextGapScan = now + 60000;
+    }
     if (now >= this.nextCleanup) {
       await this.database.pool.query(
         "delete from agreement_weekly_reports where week_start + $1::bigint <= $2",
@@ -130,7 +136,7 @@ export class PartnerReportWorker
         rows: [job],
       } = await client.query(
         `
-        select j.agreement_id, j.kind, j.period, j.attempts, a.owner_alerts_at, a.partner_alerts_at,
+        select j.agreement_id, j.kind, j.period, j.attempts, a.owner_alerts_at, a.partner_alerts_at, a.owner_gap_at, a.partner_gap_at, a.gap_seen_at, a.gap_notice, a.gap_notice_at,
                exists(select 1 from agreement_reporting_sources s where s.agreement_id=a.id and s.registered_at<=j.period) as bound, a.invite_address, a.status, a.scope, a.expires_at,
                exists(select 1 from agreement_weekly_reports r where r.agreement_id=j.agreement_id and r.week_start=j.period) as ready
         from partner_mail j join account_agreements a on a.id=j.agreement_id
@@ -144,11 +150,17 @@ export class PartnerReportWorker
       const period = Number(job.period);
       const invitation = job.kind === "invitation";
       const checkIn = job.kind === "check-in";
+      const gap = job.kind === "protection-off" || job.kind === "protection-unknown";
       const eligible =
         job.scope === reportScope &&
         isMailbox(job.invite_address) &&
         (invitation
           ? job.status === "Pending" && Number(job.expires_at) > now
+          : gap
+            ? job.status === "Connected" && job.owner_gap_at != null && job.partner_gap_at != null &&
+              Math.max(Number(job.owner_gap_at), Number(job.partner_gap_at)) <= period &&
+              (now - period < day || (job.gap_notice === job.kind && Number(job.gap_notice_at) === period)) &&
+              (job.kind !== "protection-unknown" || Number(job.gap_seen_at) <= period - 2 * day)
           : checkIn
             ? job.status === "Connected" &&
               job.bound &&
@@ -166,7 +178,7 @@ export class PartnerReportWorker
         try {
           await this.transport!.send({
             to: job.invite_address,
-            messageId: `<${job.agreement_id}.${period}${checkIn ? ".check-in" : ""}@logos.notifications>`,
+            messageId: `<${job.agreement_id}.${period}${gap || checkIn ? "." + job.kind : ""}@logos.notifications>`,
             ...partnerMailContent(job.kind, this.link),
           });
         } catch {
