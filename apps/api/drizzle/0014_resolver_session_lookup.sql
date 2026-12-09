@@ -1,0 +1,1 @@
+CREATE INDEX "account_sessions_owner_idx" ON "account_sessions" USING btree ("owner");

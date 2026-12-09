@@ -52,7 +52,7 @@ export const sessions = pgTable("account_sessions", {
     .notNull()
     .references(() => accounts.id, { onDelete: "cascade" }),
   expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
-});
+}, (row) => [index("account_sessions_owner_idx").on(row.owner)]);
 export const devices = pgTable(
   "devices",
   {
@@ -91,6 +91,7 @@ export const agreements = pgTable(
     partnerAlertsAt: bigint("partner_alerts_at", { mode: "number" }),
     ownerGapAt: bigint("owner_gap_at", { mode: "number" }),
     partnerGapAt: bigint("partner_gap_at", { mode: "number" }),
+    reportingDevice: text("reporting_device").references(() => devices.id, { onDelete: "set null" }),
     gapDevice: text("gap_device").references(() => devices.id, { onDelete: "set null" }),
     gapSeenAt: bigint("gap_seen_at", { mode: "number" }),
     gapStatus: text("gap_status"),
@@ -183,6 +184,10 @@ export const loginChallenges = pgTable("login_challenges", {
   windowStart: bigint("window_start", { mode: "number" }).notNull(),
   sends: integer("sends").notNull(),
   attempts: integer("attempts").notNull(),
+});
+
+export const deletedReadingIdentities = pgTable("deleted_reading_identities", {
+  digest: text("digest").primaryKey(),
 });
 
 export const waitlist = pgTable("waitlist", {

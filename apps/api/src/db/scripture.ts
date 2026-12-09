@@ -63,6 +63,7 @@ export const userEventTypeEnum = pgEnum('user_event_type', [
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: varchar('email', { length: 320 }).notNull().unique(),
+  nativeEmailIdentity: boolean('native_email_identity').notNull().default(false),
   displayName: varchar('display_name', { length: 128 }),
   avatarUrl: text('avatar_url'),
   timezone: varchar('timezone', { length: 64 }),
