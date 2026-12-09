@@ -13,6 +13,7 @@ import java.net.URI
 import java.net.URL
 
 internal class Protection(private val ui: ReaderActivity) {
+    private val pin = PartnerPin(ui)
     private val account get() = ui.account
     private val service get() = Intent(ui, DnsTunnel::class.java)
     private fun test(): Pair<String, String> {
@@ -82,18 +83,23 @@ internal class Protection(private val ui: ReaderActivity) {
             controls.requestRectangleOnScreen(android.graphics.Rect(0, 0, controls.width, controls.height), false)
             controls.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
         }
-        if (!active || mode != "family") listAction("Use family filter", controls) { prepare("family") }
+        if (!active || mode != "family") listAction("Use family filter", controls) {
+            if (mode == "account") pin.guard { prepare("family") } else prepare("family")
+        }
         if (account.email != null) {
             if (!DnsTunnel.usingAccount) listAction("Use Logos DNS", controls) { prepare("account") }
             listAction("Reconnect this phone", controls) { load({ account.connect(true) }) { notice("Phone connected to your account.") } }
         } else listAction("Sign in for account protection", controls) { signIn(Page.PROTECTION) }
         if (!mode.isNullOrEmpty()) listAction("Remove filter", controls) {
             if (DnsTunnel.alwaysOn) vpnSettings()
-            else confirm("Remove DNS protection?", "Android will resume its previous DNS settings. If Always-on VPN is enabled, turn it off in Android settings first.", "Remove") { stop(); refreshSoon() }
+            else pin.guard { confirm("Remove DNS protection?", "Android will resume its previous DNS settings. If Always-on VPN is enabled, turn it off in Android settings first.", "Remove") { stop(); refreshSoon() } }
         }
         listAction("Always-on VPN settings", controls) { vpnSettings() }
         label(if (DnsTunnel.lockdown) "Block connections without VPN is on. Turn it off in Android VPN settings to restore ordinary internet access."
             else "For automatic restart, turn on Always-on VPN for Logos in Android settings. Leave Block connections without VPN off. Logos routes only DNS.", 14)
+        sectionLabel("Partner PIN")
+        if (pin.enabled) listAction("Remove partner PIN") { pin.remove() }
+        else listAction("Set up a partner PIN") { pin.setup() }
         label("A browser’s own secure DNS or another VPN can affect coverage.", 14)
     }
     private fun vpnSettings() = with(ui) {
@@ -152,7 +158,10 @@ internal class Protection(private val ui: ReaderActivity) {
         val categories = prefs.getStringSet("pauseCategories", emptySet()).orEmpty()
         button("Choose app categories · ${categories.size}") { categoryPicker() }
         if (chosen.isNotEmpty() || categories.isNotEmpty()) button("Clear app selections") {
-            prefs.edit().remove("pauseApps").remove("pauseCategories").apply(); ProtectionCheckIn.changed(this); show(page)
+            pin.guard {
+                prefs.edit().remove("pauseApps").remove("pauseCategories").apply()
+                ProtectionCheckIn.changed(this); show(page)
+            }
         }
         label("Website shield", 22)
         label("Block additional domains on this phone while a Logos DNS filter is active. Android browsers show a connection error for blocked HTTPS sites.")
@@ -163,7 +172,7 @@ internal class Protection(private val ui: ReaderActivity) {
             if (!Regex("(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}").matches(domain)) { notice("Enter a domain name."); return@button }
             prefs.edit().putStringSet("pauseSites", domains + domain).apply(); show(page)
         }
-        domains.sorted().forEach { site -> button("Remove $site") { prefs.edit().putStringSet("pauseSites", domains - site).apply(); show(page) } }
+        domains.sorted().forEach { site -> button("Remove $site") { pin.guard { prefs.edit().putStringSet("pauseSites", domains - site).apply(); show(page) } } }
     }
     private fun picker(): Unit = with(ui) {
         val apps = selectableApps(this)
@@ -174,7 +183,7 @@ internal class Protection(private val ui: ReaderActivity) {
                 val pkg = apps[i].activityInfo.packageName
                 if (yes) selected.add(pkg) else selected.remove(pkg)
             }.setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
-                prefs.edit().putStringSet("pauseApps", selected).apply(); ProtectionCheckIn.changed(this); show(page)
+                saveSelection("pauseApps", selected)
             }.show()
     }
     private fun categoryPicker(): Unit = with(ui) {
@@ -186,8 +195,16 @@ internal class Protection(private val ui: ReaderActivity) {
             .setMultiChoiceItems(categories.map { it.second }.toTypedArray(), categories.map { it.first in selected }.toBooleanArray()) { _, i, checked ->
                 if (checked) selected.add(categories[i].first) else selected.remove(categories[i].first)
             }.setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
-                prefs.edit().putStringSet("pauseCategories", selected).apply(); ProtectionCheckIn.changed(this); show(page)
+                saveSelection("pauseCategories", selected)
             }.show()
+    }
+    private fun saveSelection(key: String, selection: Set<String>) = with(ui) {
+        val save = {
+            prefs.edit().putStringSet(key, selection.toSet()).apply()
+            ProtectionCheckIn.changed(this)
+            show(page)
+        }
+        if (selection.containsAll(prefs.getStringSet(key, emptySet()).orEmpty())) save() else pin.guard(save)
     }
     fun pair(): Unit = with(ui) {
         title("Dashboard connection")

@@ -23,6 +23,8 @@ In **Protection → Always-on VPN settings**, choose Logos and enable **Always-o
 
 Under **Protection → Accountability partner**, either person can opt into or withdraw from protection-gap emails for a connected agreement. The owner enables them on the phone to monitor. After both agree, the phone reports whether DNS and any selected app pauses are enabled. A confirmed disabled setting can trigger an email. After 48 hours without an update, the status is unknown. Android schedules background checks roughly every six hours when connected and can delay them.
 
+Use **Protection → Set up a partner PIN** to protect filter removal, switching away from account DNS, and removing app, category, or domain selections. Keep the recovery code before handing the phone to your partner. The code removes the PIN locally. The phone owner retains control of Android Settings and uninstall.
+
 ## Test against a local API
 
 Start the Logos API on the Mac at `127.0.0.1:3901` with a development database and test mail transport. Then run:
