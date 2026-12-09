@@ -50,7 +50,7 @@ When the Mac email-test stack is running, open [the local dashboard](http://127.
 
 ## Account and iPhone pilot
 
-Sign in to Logos on the iPhone and on the dashboard with the same account. The iPhone appears under **Devices** automatically. In **Protection**, tap **Run and save safe check** to see the result and its server receipt time on the dashboard. The legacy pairing pass is available for guest apps. Disconnect removes the device until the owner explicitly reconnects it.
+Sign in to Logos on the iPhone and on the dashboard with the same account. The iPhone appears under **Devices** automatically. In **Protection**, tap **Test and save result** to see the result and its server receipt time on the dashboard. The legacy pairing pass is available for guest apps. Disconnect removes the device until the owner explicitly reconnects it.
 
 The local simulator can reach the dashboard at http://127.0.0.1:3000. A physical phone needs a trusted HTTPS dashboard origin reachable from the phone, with /api proxied to the same API. The default development server is loopback-only. Set COOKIE_SECURE=true when serving through HTTPS. Automatic migrations add the account and device tables. The separate partner demo continues to use its original browser cookie.
 
