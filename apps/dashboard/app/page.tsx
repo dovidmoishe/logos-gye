@@ -1,88 +1,109 @@
+import { ArrowUpRight, BellRing, BookOpen, Leaf, Lock, ShieldCheck, Users } from "lucide-react";
+import { LandingMotion } from "./landing/landing-motion";
+import { PhonePreview } from "./landing/phone-preview";
 import { LandingNavigation } from "./landing/navigation";
-import { ArrowUpRight } from "lucide-react";
 import { WaitlistForm } from "./landing/form";
 import { ScripturePreview } from "./landing/scripture-preview";
-import { ProductTour } from "./landing/product-tour";
 import "./landing/landing.css";
 
 export const metadata = {
-  title: "Logos · A quiet place for Scripture",
-  description:
-    "Read Scripture, set boundaries for your phone, and check in with someone you trust. Join the Logos waitlist for iPhone and Android.",
+  title: "Logos · Phone boundaries, Scripture and accountability",
+  description: "Explore the Logos pilot for iPhone and Android. Filter adult sites, build a Scripture habit and choose what to share with an accountability partner.",
 };
 
 function Wordmark() {
-  return (
-    <a href="#top" className="landingMark" aria-label="Logos home">
-      <img src="/brand/logos.png" alt="" width="32" height="32" />
-      Logos
-    </a>
-  );
+  return <a href="#top" className="landingMark" aria-label="Logos home">
+    <img src="/brand/logos.png" alt="" width="32" height="32" />Logos
+  </a>;
 }
 
+const steps = [
+  ["Install", "Turn on the filter."],
+  ["Check", "Run a harmless test."],
+  ["Invite", "Add someone you trust."],
+];
+
+const questions = [
+  ["Do I need an accountability partner?", "No. Filtering, Scripture and check-ins work on their own. Invite someone whenever you’re ready, and either of you can end it."],
+  ["How do I know the filter works?", "Run the safe check in the app. It tests a harmless domain on whatever network you’re on."],
+  ["What can still get through?", "Filtering blocks whole sites, so mixed sites can slip through. A VPN or Private Relay can bypass it, and on your own phone you can switch Logos off."],
+  ["Who can join the pilot?", "Adults using their own iPhone or Android phone."],
+];
+
 export default function Landing() {
-  return (
-    <main className="landing" id="top">
-      <LandingNavigation>
-        <Wordmark />
-      </LandingNavigation>
-      <section className="landingHero" aria-labelledby="landing-heading">
-        <div className="landingIntro">
-          <h1 id="landing-heading">
-            A quiet place
-            <br />
-            for <em>Scripture.</em>
-          </h1>
-          <p>
-            Read the Bible a little each day, set boundaries for your phone, and
-            check in with someone you trust.
-          </p>
-          <div id="waitlist" tabIndex={-1}>
-            <WaitlistForm />
+  return <LandingMotion>
+    <LandingNavigation><Wordmark /></LandingNavigation>
+
+    <section className="hero" aria-labelledby="landing-heading">
+      <p className="eyebrow">iPhone &amp; Android pilot</p>
+      <h1 id="landing-heading">Less room for lust.<br /><em>More room for Scripture.</em></h1>
+      <p className="heroLine">Filter adult sites, spend time in Scripture, and check in with someone you trust.</p>
+      <a className="primaryJoin" href="#waitlist">Join the waitlist <ArrowUpRight size={18} /></a>
+
+      <PhonePreview />
+    </section>
+
+    <section id="protection" className="bento landingWidth" aria-labelledby="bento-title">
+      <h2 id="bento-title">Boundaries for <em>your phone.</em></h2>
+      <div className="tiles">
+        <article className="tile filter">
+          <header><ShieldCheck /><h3>Filter adult sites</h3><p>On Wi-Fi and cellular.</p></header>
+          <dl className="filterChoices">
+            <div><dt>iPhone</dt><dd>Pair DNS filtering with Apple’s adult website filter.</dd></div>
+            <div><dt>Android</dt><dd>Use the DNS filter and add sites to your own block list.</dd></div>
+          </dl>
+        </article>
+
+        <article className="tile pause">
+          <header><Leaf /><h3>Pause selected apps</h3><p>Choose which apps open with a pause.</p></header>
+          <div className="shieldCard" aria-hidden="true">
+            <img src="/brand/logos.png" alt="" width="40" height="40" />
+            <strong>Take a breath.</strong>
+            <small>You set this boundary for yourself.</small>
+            <span>Close</span>
           </div>
-        </div>
-        <div className="landingStage">
+        </article>
+
+        <article className="tile verse">
+          <header><BookOpen /><h3>Read a little Scripture</h3><p>Try a few verses from Psalm 23.</p></header>
           <ScripturePreview />
-        </div>
-      </section>
-      <ProductTour />
-      <section
-        id="protection"
-        className="landingProtection"
-        aria-labelledby="protection-title"
-      >
-        <div className="protectionCopy">
-          <h2 id="protection-title">Block porn on your phone.</h2>
-          <p>
-            Turn on Logos DNS to block known adult sites. You can use protection
-            on your own or invite someone you trust to check in.
-          </p>
-          <details>
-            <summary>What can my partner see?</summary>
-            <p>
-              If you both agree to share, your partner gets a weekly summary of
-              blocked requests. Repeat requests are grouped, and site names stay
-              out of the report. You can also both opt in to check-in emails
-              after a block.
-            </p>
-          </details>
-        </div>
-        <figure className="protectionPreview">
-          <img
-            loading="lazy"
-            src="/landing/protection-setup.webp"
-            width="630"
-            height="1406"
-            alt="Protection setup in Logos on Android, showing the filter before activation and the option to run a safe DNS check."
-          />
-        </figure>
-      </section>
-      <footer className="landingFoot">
-        <Wordmark />
-        <a href="#waitlist-email">
-          Join the waitlist <ArrowUpRight size={14} aria-hidden="true" />
-        </a>
-      </footer>
-    </main>
-  );
+        </article>
+
+        <article className="tile report" id="partners">
+          <header><Users /><h3>A weekly partner report</h3><p>Agree to share grouped counts. Site names stay private.</p></header>
+          <img src="/landing/weekly-report.webp" width="630" height="1368" alt="Sample weekly report showing grouped counts of blocked requests" loading="lazy" />
+        </article>
+
+        <article className="tile lock">
+          <header><Lock /><h3>Screen Time settings</h3><p>On iPhone, ask a partner to keep the passcode. You can also turn on a device-wide app deletion lock.</p></header>
+          <div className="dots" aria-hidden="true"><span /><span /><span /><span /></div>
+        </article>
+
+        <article className="tile alerts">
+          <header><BellRing /><h3>Gap alerts</h3><p>Both of you can opt in to emails when an iPhone check finds protection off, or after 48 hours without an update.</p></header>
+          <div className="notice" aria-hidden="true">
+            <img src="/brand/logos.png" alt="" width="34" height="34" />
+            <div><b>Logos <small>now</small></b><span>Protection is off on iPhone. Maybe check in?</span></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="how" className="steps landingWidth" aria-labelledby="steps-title">
+      <h2 id="steps-title">Getting <em>started.</em></h2>
+      <ol>{steps.map(([title, line], i) => <li key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{line}</p></li>)}</ol>
+    </section>
+
+    <section className="faq landingWidth" aria-labelledby="faq-title">
+      <h2 id="faq-title">Common <em>questions.</em></h2>
+      <div>{questions.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
+    </section>
+
+    <section id="waitlist" className="join landingWidth" aria-labelledby="join-title">
+      <h2 id="join-title">Join the <em>Logos pilot.</em></h2>
+      <WaitlistForm />
+    </section>
+
+    <footer className="landingFoot"><Wordmark /><a href="/dashboard">Open dashboard <ArrowUpRight size={15} /></a></footer>
+  </LandingMotion>;
 }

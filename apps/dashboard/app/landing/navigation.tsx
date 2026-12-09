@@ -35,12 +35,9 @@ export function LandingNavigation({ children }: { children: ReactNode }) {
         <nav aria-label="Main navigation">
           {children}
           <div className="navSections">
-            <a className="insideLink" href="#inside">
-              Inside Logos
-            </a>
-            <a className="protectionLink" href="#protection">
-              Protection
-            </a>
+            <a href="#protection">Protection</a>
+            <a href="#how">How it works</a>
+            <a href="#partners">Partners</a>
           </div>
           <div className="navActions">
             <Link href="/dashboard" className="workspaceLink">
@@ -73,8 +70,9 @@ export function LandingNavigation({ children }: { children: ReactNode }) {
                   if (menu.current) menu.current.open = false;
                 }}
               >
-                <a href="#inside">Inside Logos</a>
                 <a href="#protection">Protection</a>
+                <a href="#how">How it works</a>
+                <a href="#partners">Partners</a>
                 <Link href="/dashboard">
                   Dashboard <ArrowUpRight size={15} />
                 </Link>
