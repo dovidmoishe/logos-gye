@@ -23,3 +23,18 @@ rclone cat "$destination" | cmp - "$tmp/$name"
 mv "$tmp/$name" "$dir/$name"
 find "$dir" -name 'logos-*.dump.age' -type f -mtime +7 -delete
 echo "Verified off-host backup $name"
+if [[ -n ${LOGOS_BACKUP_HEARTBEAT_URL:-} ]]; then
+  # Read the private monitor URL on stdin so it stays out of process listings.
+  valid_url='^https://[^[:space:][:cntrl:]"\\]+$'
+  if [[ ! $LOGOS_BACKUP_HEARTBEAT_URL =~ $valid_url ]]; then
+    echo "Invalid HTTPS backup monitor URL." >&2
+    exit 1
+  fi
+  if ! status=$(printf 'url = "%s"\n' "$LOGOS_BACKUP_HEARTBEAT_URL" |
+    curl --disable --config - --proto '=https' --silent --output /dev/null \
+      --max-time 10 --retry 2 --retry-max-time 30 --write-out '%{http_code}') ||
+    [[ $status != 2[0-9][0-9] ]]; then
+    echo "The verified backup could not be acknowledged by the monitor." >&2
+    exit 1
+  fi
+fi
