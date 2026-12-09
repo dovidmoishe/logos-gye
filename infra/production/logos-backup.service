@@ -3,4 +3,5 @@ Description=Back up the Logos production database
 After=docker.service
 [Service]
 Type=oneshot
+EnvironmentFile=/etc/logos/backup.env
 ExecStart=/opt/logos/infra/production/backup.sh

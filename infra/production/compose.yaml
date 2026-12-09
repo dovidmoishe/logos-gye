@@ -13,9 +13,11 @@ services:
       dashboard: { condition: service_healthy }
   dashboard:
     image: ${DASHBOARD_IMAGE:?}
+    environment:
+      LOGOS_SUPPORT_EMAIL: ${LOGOS_SUPPORT_EMAIL:?Set the monitored public support email}
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/dashboard').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/privacy').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 6
@@ -26,18 +28,20 @@ services:
       DATABASE_URL: postgresql://logos:${DB_PASSWORD:?}@db:5432/logos
       COOKIE_SECURE: "true"
       LOGOS_BEHIND_PROXY: "true"
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
       SUPABASE_URL: https://gazplkkplxiavofhvupb.supabase.co
       ADGUARD_DEVICE_SECRET: ${ADGUARD_DEVICE_SECRET:?}
       ADGUARD_PUBLIC_ORIGIN: https://dns.withlogos.app
       ADGUARD_INTERNAL_ORIGIN: http://adguard:3000
       PARTNER_DASHBOARD_ORIGIN: https://app.withlogos.app
+      LOGOS_REQUIRE_MAIL: "true"
       SENVIOK_API_KEY: ${SENVIOK_API_KEY:-}
       PARTNER_SMTP_URL: ${PARTNER_SMTP_URL:-}
       PARTNER_MAIL_FROM: ${PARTNER_MAIL_FROM:-}
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/account').then(r=>process.exit(r.status===401?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
-      timeout: 4s
+      timeout: 15s
       retries: 10
     depends_on:
       db: { condition: service_healthy }

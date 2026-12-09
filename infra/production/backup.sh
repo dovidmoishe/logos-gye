@@ -1,12 +1,25 @@
 #!/bin/bash
 set -euo pipefail
 umask 077
-cd /opt/logos/infra/production
-dir=/var/backups/logos
+cd -- "$(dirname -- "$0")"
+: "${LOGOS_BACKUP_RECIPIENT:?Set the age public recipient}"
+: "${LOGOS_BACKUP_REMOTE:?Set the off-host rclone destination}"
+: "${RCLONE_CONFIG:?Set the path to the restricted rclone configuration}"
+[[ $LOGOS_BACKUP_REMOTE =~ ^[A-Za-z0-9_-]+:.+ ]] || {
+  echo "Configure a named rclone remote with an off-host path." >&2
+  exit 1
+}
+dir=${LOGOS_BACKUP_DIR:-/var/backups/logos}
 install -d -m 700 "$dir"
-tmp=$(mktemp "$dir/.pgdump.XXXXXX")
-trap 'rm -f "$tmp"' EXIT
-docker compose --env-file .env --env-file images.env exec -T db pg_dump -U logos -d logos -Fc > "$tmp"
-docker compose --env-file .env --env-file images.env exec -T db pg_restore --list < "$tmp" >/dev/null
-mv "$tmp" "$dir/logos-$(date -u +%Y%m%dT%H%M%SZ).dump"
-find "$dir" -name 'logos-*.dump' -type f -mtime +7 -delete
+tmp=$(mktemp -d "$dir/.backup.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+name="logos-$(date -u +%Y%m%dT%H%M%SZ).dump.age"
+compose() { docker compose --env-file .env --env-file images.env "$@"; }
+compose exec -T db pg_dump -U logos -d logos -Fc |
+  age --recipient "$LOGOS_BACKUP_RECIPIENT" --output "$tmp/$name"
+destination="${LOGOS_BACKUP_REMOTE%/}/$name"
+rclone copyto --immutable "$tmp/$name" "$destination"
+rclone cat "$destination" | cmp - "$tmp/$name"
+mv "$tmp/$name" "$dir/$name"
+find "$dir" -name 'logos-*.dump.age' -type f -mtime +7 -delete
+echo "Verified off-host backup $name"
