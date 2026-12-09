@@ -45,4 +45,4 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: ./gradlew assembleDebug testDebugUnitTest lintDebug
+      - run: ./gradlew assembleDebug bundleRelease testDebugUnitTest lintDebug

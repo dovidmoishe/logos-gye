@@ -7,7 +7,7 @@ plugins {
 }
 android {
     namespace = "app.withlogos.reader"
-    compileSdk = 35
+    compileSdk = 36
     testOptions.unitTests.isIncludeAndroidResources = true
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -15,7 +15,19 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures.buildConfig = true
+    val uploadStore = providers.environmentVariable("LOGOS_UPLOAD_STORE").orNull
+    if (uploadStore != null) {
+        signingConfigs.create("upload") {
+            storeFile = file(uploadStore)
+            storePassword = providers.environmentVariable("LOGOS_UPLOAD_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("LOGOS_UPLOAD_ALIAS").get()
+            keyPassword = providers.environmentVariable("LOGOS_UPLOAD_KEY_PASSWORD").get()
+        }
+    }
     buildTypes {
+        getByName("release") {
+            if (uploadStore != null) signingConfig = signingConfigs.getByName("upload")
+        }
         getByName("debug") {
             if (providers.gradleProperty("localApi").orNull == "true") {
                 applicationIdSuffix = ".local"
@@ -27,7 +39,7 @@ android {
         buildConfigField("String", "API_ORIGIN", "\"https://app.withlogos.app\"")
         applicationId = "app.withlogos.mobile"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1"
     }
