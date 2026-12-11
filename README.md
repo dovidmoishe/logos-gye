@@ -2,6 +2,8 @@
 
 An npm workspaces monorepo for the web dashboard, local demo API and native SwiftUI app for Scripture, private check-ins and DNS protection.
 
+See [Contributing](CONTRIBUTING.md) to set up a development environment and submit a change.
+
 | Path | Purpose |
 | --- | --- |
 | apps/dashboard | Next.js App Router UI with Zustand, Axios and Tailwind CSS |
