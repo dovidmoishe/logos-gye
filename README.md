@@ -72,3 +72,7 @@ The local simulator can reach the dashboard at http://127.0.0.1:3000. A physical
 Only credential digests are persisted on the server. The device endpoint accepts synthetic check outcomes independently of partner reporting. No general browsing activity is uploaded. Partners sign in to review invitations in the dashboard. Invitations appear when the recipient signs in with the invited address. Connected parties can open the weekly report on the dashboard or iPhone. The first eligible week begins on or after acceptance. Missing telemetry is shown as unavailable. The local stack delivers invitation and report-ready emails to Mailpit. A trusted operator can publish a complete, device-scoped Gateway export. The shared Families resolver supplies no export. See [pilot report operations](docs/weekly-reports.md).
 
 Production runs on a single VPS behind Caddy. See the [production deployment guide](infra/production/README.md) for container releases, verification, backups and mail configuration.
+
+## License
+
+The original Logos code is available under the [MIT License](LICENSE). Third-party materials retain their respective terms. Urbanist is available under the [SIL Open Font License](apps/dashboard/public/brand/OFL.txt).
