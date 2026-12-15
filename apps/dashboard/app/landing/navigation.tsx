@@ -1,12 +1,21 @@
 "use client";
 
+import { SkyToggle } from "./lighting";
 import Link from "next/link";
 import { ArrowUpRight, Menu } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+const sections = [
+  ["protection", "Protection"],
+  ["scripture", "Scripture"],
+  ["partners", "Partners"],
+  ["how", "How it works"],
+];
+
 export function LandingNavigation({ children }: { children: ReactNode }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const marker = useRef<HTMLSpanElement>(null);
+  const [current, setCurrent] = useState("");
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -17,6 +26,35 @@ export function LandingNavigation({ children }: { children: ReactNode }) {
     observer.observe(marker.current);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = entry.target.id;
+          setCurrent((previous) =>
+            entry.isIntersecting ? id : previous === id ? "" : previous,
+          );
+        }
+      },
+      { rootMargin: "-25% 0px -50% 0px" },
+    );
+    for (const [id] of sections) {
+      const section = document.getElementById(id);
+      if (section) observer.observe(section);
+    }
+    return () => observer.disconnect();
+  }, []);
+
+  const links = sections.map(([id, label]) => (
+    <a
+      key={id}
+      href={"#" + id}
+      aria-current={current === id ? "location" : undefined}
+    >
+      {label}
+    </a>
+  ));
 
   useEffect(() => {
     const dismissOutside = (event: PointerEvent) => {
@@ -34,12 +72,9 @@ export function LandingNavigation({ children }: { children: ReactNode }) {
       <header className="landingNav" data-scrolled={scrolled}>
         <nav aria-label="Main navigation">
           {children}
-          <div className="navSections">
-            <a href="#protection">Protection</a>
-            <a href="#how">How it works</a>
-            <a href="#partners">Partners</a>
-          </div>
+          <div className="navSections">{links}</div>
           <div className="navActions">
+            <SkyToggle />
             <Link href="/dashboard" className="workspaceLink">
               Dashboard
             </Link>
@@ -70,9 +105,7 @@ export function LandingNavigation({ children }: { children: ReactNode }) {
                   if (menu.current) menu.current.open = false;
                 }}
               >
-                <a href="#protection">Protection</a>
-                <a href="#how">How it works</a>
-                <a href="#partners">Partners</a>
+                {links}
                 <Link href="/dashboard">
                   Dashboard <ArrowUpRight size={15} />
                 </Link>
