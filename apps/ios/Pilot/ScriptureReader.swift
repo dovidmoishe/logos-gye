@@ -58,13 +58,10 @@ struct ScriptureReader: View {
     private func card(_ number: Int) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             Spacer(minLength: 0)
-            Label("Psalm 23:\(number) · KJV", systemImage: "book")
-                .font(.headline).foregroundStyle(PilotTheme.lilac)
-            Text(Self.verses[number - 1])
-                .font(.custom("Urbanist-SemiBold", size: 31, relativeTo: .title))
-                .fixedSize(horizontal: false, vertical: true)
-            NavigationLink("Read chapter", value: number)
-                .buttonStyle(.bordered).controlSize(.large)
+            VersePanel(reference: "Psalm 23:\(number) · KJV", text: Self.verses[number - 1], index: number - 1)
+            OfflineVerseActions(number: number) {
+                NavigationLink("Read chapter", value: number)
+            }
             Spacer(minLength: 0)
             HStack {
                 Text("\(number) of \(Self.verses.count)").foregroundStyle(.secondary)
@@ -81,6 +78,68 @@ struct ScriptureReader: View {
         .padding(24)
         .frame(maxWidth: 560, maxHeight: .infinity, alignment: .leading)
         .frame(maxWidth: .infinity)
+    }
+}
+
+struct VerseActions<Chapter: View>: View {
+    let liked: Bool
+    let saved: Bool
+    var busy = false
+    let like: () -> Void
+    let save: () -> Void
+    @ViewBuilder let chapter: () -> Chapter
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                chapter()
+                Spacer(minLength: 8)
+                actions
+            }
+            VStack(alignment: .leading) {
+                chapter()
+                actions
+            }
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
+
+    private var actions: some View {
+        HStack(spacing: 10) {
+            Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.fill" : "heart", action: like)
+                .tint(liked ? .pink : PilotTheme.lilac)
+            Button(saved ? "Unsave" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark", action: save)
+        }
+        .labelStyle(.iconOnly)
+        .buttonBorderShape(.circle)
+        .disabled(busy)
+    }
+}
+
+struct OfflineVerseActions<Chapter: View>: View {
+    let number: Int
+    @ViewBuilder let chapter: () -> Chapter
+    @EnvironmentObject private var account: ReaderAccount
+
+    var body: some View {
+        LocalActions(key: "offline.\(account.owner).psalm23.\(number)", chapter: chapter)
+    }
+
+    private struct LocalActions: View {
+        @AppStorage var liked: Bool
+        @AppStorage var saved: Bool
+        let chapter: () -> Chapter
+
+        init(key: String, chapter: @escaping () -> Chapter) {
+            _liked = AppStorage(wrappedValue: false, key + ".liked")
+            _saved = AppStorage(wrappedValue: false, key + ".saved")
+            self.chapter = chapter
+        }
+
+        var body: some View {
+            return VerseActions(liked: liked, saved: saved, like: { liked.toggle() }, save: { saved.toggle() }, chapter: chapter)
+        }
     }
 }
 
@@ -107,5 +166,42 @@ struct PsalmChapter: View {
             }
             .onAppear { proxy.scrollTo(selected, anchor: .center) }
         }.background(PilotTheme.canvas).screenTitle("Psalm 23")
+    }
+}
+
+struct VersePanel: View {
+    let reference: String
+    let text: String
+    let index: Int
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            VStack(alignment: .leading, spacing: 20) {
+                Image("horizon_\(index % 6)")
+                    .resizable().scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .accessibilityHidden(true)
+                passage
+            }
+            passage
+            ScrollView { passage }
+        }
+    }
+
+    private var passage: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(reference, systemImage: "book")
+                .font(.headline).foregroundStyle(PilotTheme.lilac)
+            Text(text)
+                .font(.system(size: size, weight: .medium, design: .serif))
+                .lineSpacing(4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ScaledMetric(relativeTo: .title) private var baseSize: CGFloat = 30
+    private var size: CGFloat {
+        baseSize * (text.count < 80 ? 1.2 : text.count > 150 ? 0.84 : 1)
     }
 }

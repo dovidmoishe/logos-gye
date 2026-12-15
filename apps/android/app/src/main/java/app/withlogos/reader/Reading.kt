@@ -5,6 +5,9 @@ import android.content.Intent
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.widget.CheckBox
+import android.widget.ImageView
+import android.view.View
+import android.graphics.Typeface
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -63,20 +66,59 @@ internal class Reading(private val ui: ReaderActivity) {
         panel.minimumHeight = dp((resources.configuration.screenHeightDp - 327).coerceAtLeast(310))
         panel.gravity = android.view.Gravity.CENTER_VERTICAL
         content.addView(panel)
+        val landscapes = intArrayOf(
+            R.drawable.horizon_0, R.drawable.horizon_1, R.drawable.horizon_2,
+            R.drawable.horizon_3, R.drawable.horizon_4, R.drawable.horizon_5
+        )
+        val art = ImageView(this).apply {
+            setImageResource(landscapes[position % landscapes.size])
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            maxHeight = dp(190)
+            background = shape(canvas, 20)
+            clipToOutline = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        panel.addView(art, android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
         label(v.getString("reference") + " · " + (v.optJSONObject("translation")?.optString("code") ?: "KJV"), 17, panel, accent).apply {
             typeface = font; textSize = 18.5f
             setCompoundDrawablesWithIntrinsicBounds(R.drawable.tab_book, 0, 0, 0)
             compoundDrawablePadding = dp(8)
         }
-        val text = label(v.getString("text"), 33, panel)
+        val passage = v.getString("text")
+        val size = when {
+            passage.length < 80 -> 36
+            passage.length > 150 -> 25
+            else -> 30
+        }
+        val text = label(passage, size, panel).apply {
+            typeface = Typeface.SERIF
+            setLineSpacing(dp(4).toFloat(), 1f)
+        }
         text.setPadding(0, dp(12), 0, dp(18))
         var down = 0f
-        text.setOnTouchListener { view, e ->
+        val swipe = View.OnTouchListener { view, e ->
             when (e.action) {
-                MotionEvent.ACTION_DOWN -> { down = e.y; view.parent.requestDisallowInterceptTouchEvent(true) }
-                MotionEvent.ACTION_UP -> { view.parent.requestDisallowInterceptTouchEvent(false); if (abs(e.y - down) > dp(40)) move(if (e.y < down) 1 else -1) else view.performClick() }
-            }; true
+                MotionEvent.ACTION_DOWN -> {
+                    down = e.y
+                    view.parent.requestDisallowInterceptTouchEvent(true)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val direction = if (e.y < down) 1 else -1
+                    if (abs(e.y - down) > dp(6) && (content.parent as? View)?.canScrollVertically(direction) == true) {
+                        view.parent.requestDisallowInterceptTouchEvent(false)
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    view.parent.requestDisallowInterceptTouchEvent(false)
+                    if (abs(e.y - down) > dp(40)) move(if (e.y < down) 1 else -1) else view.performClick()
+                }
+                MotionEvent.ACTION_CANCEL -> view.parent.requestDisallowInterceptTouchEvent(false)
+            }
+            true
         }
+        art.setOnTouchListener(swipe)
+        text.setOnTouchListener(swipe)
         if (id.isNotBlank()) {
             val line = row(panel)
             button("Read chapter", line) { chapterVerse = v; show(Page.CHAPTER) }

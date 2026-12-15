@@ -40,20 +40,23 @@ struct LiveReader: View {
             if verses.isEmpty {
                 VStack(alignment: .leading, spacing: 18) {
                     Spacer(minLength: 0)
-                    Text("Psalm 23:1 · KJV").font(.headline).foregroundStyle(PilotTheme.lilac)
-                    ScrollViewIfNeeded(text: ScriptureReader.verses[0])
-                    Button("Read Psalm 23 offline") { offlineChapter = true }.buttonStyle(.bordered)
+                    VersePanel(reference: "Psalm 23:1 · KJV", text: ScriptureReader.verses[0], index: 0)
+                    OfflineVerseActions(number: 1) {
+                        Button("Read Psalm 23 offline") { offlineChapter = true }
+                    }
                     Spacer(minLength: 0)
                     if fetching { ProgressView("Loading verses…").font(.footnote) }
                 }.padding(24).frame(maxWidth: 560, maxHeight: .infinity, alignment: .leading)
                     .frame(maxWidth: .infinity)
             } else if typeSize.isAccessibilitySize {
-                if let verse = current ?? verses.first { ScrollView { card(verse) } }
+                if let verse = current ?? verses.first { ScrollView { card(verse, index: verses.firstIndex { $0.id == verse.id } ?? 0) } }
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical) {
                         LazyVStack(spacing: 0) {
-                            ForEach(verses) { verse in card(verse).containerRelativeFrame(.vertical).id(verse.id) }
+                            ForEach(Array(verses.enumerated()), id: \.element.id) { index, verse in
+                                card(verse, index: index).containerRelativeFrame(.vertical).id(verse.id)
+                            }
                         }.scrollTargetLayout()
                     }.scrollIndicators(.hidden).scrollTargetBehavior(.paging)
                     .scrollPosition(id: $page)
@@ -128,32 +131,22 @@ struct LiveReader: View {
         }
     }
 
-    private func card(_ verse: ReadingVerse) -> some View {
+    private func card(_ verse: ReadingVerse, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             Spacer(minLength: 0)
-            Text(verse.reference + " · " + verse.translation.code).font(.headline).foregroundStyle(PilotTheme.lilac)
-            ScrollViewIfNeeded(text: verse.text)
-            ViewThatFits {
-                HStack { chapterButton(verse); saveButton(verse) }
-                VStack(alignment: .leading) { chapterButton(verse); saveButton(verse) }
+            VersePanel(reference: verse.reference + " · " + verse.translation.code, text: verse.text, index: index)
+            VerseActions(
+                liked: liked.contains(verse.id),
+                saved: saved.contains { $0.id == verse.id },
+                busy: mutating || (account.email != nil && !libraryReady),
+                like: { toggle(verse, bookmark: false) },
+                save: { toggle(verse, bookmark: true) }
+            ) {
+                Button("Read chapter") { chapter = verse }
             }
             Spacer(minLength: 0)
             HStack {
-                Menu {
-                    Button(liked.contains(verse.id) ? "Unlike" : "Like", systemImage: "heart") {
-                        guard account.email != nil else { sheet = .account; return }
-                        let remove = liked.contains(verse.id)
-                        mutating = true
-                        Task {
-                            defer { mutating = false }
-                            do {
-                                try await event(remove ? "VERSE_UNLIKE" : "VERSE_LIKE", verse: verse.id)
-                                if remove { liked.remove(verse.id) } else { liked.insert(verse.id) }
-                            } catch { message = error.localizedDescription }
-                        }
-                    }.disabled(mutating || (account.email != nil && !libraryReady))
-                    Button("Share", systemImage: "square.and.arrow.up") { sharing = verse }
-                } label: { Label("Verse actions", systemImage: "ellipsis") }
+                Button("Share", systemImage: "square.and.arrow.up") { sharing = verse }.labelStyle(.iconOnly)
                 Spacer()
                 if verse.id == verses.last?.id {
                     Button("Finish reading", action: finish)
@@ -172,23 +165,26 @@ struct LiveReader: View {
             }.font(.subheadline)
         }.padding(24).frame(maxWidth: 560, maxHeight: .infinity).frame(maxWidth: .infinity)
     }
-    private func chapterButton(_ verse: ReadingVerse) -> some View {
-        Button("Read chapter") { chapter = verse }.buttonStyle(.bordered)
-    }
-    private func saveButton(_ verse: ReadingVerse) -> some View {
-        let isSaved = saved.contains { $0.id == verse.id }
-        return Button(isSaved ? "Unsave" : "Save", systemImage: isSaved ? "bookmark.fill" : "bookmark") {
-            guard account.email != nil else { sheet = .account; return }
-            mutating = true
-            Task {
-                defer { mutating = false }
-                do {
-                    try await event(isSaved ? "VERSE_UNSAVE" : "VERSE_SAVE", verse: verse.id)
+    private func toggle(_ verse: ReadingVerse, bookmark: Bool) {
+        guard account.email != nil else { sheet = .account; return }
+        guard !mutating, libraryReady else { return }
+        let remove = bookmark ? saved.contains { $0.id == verse.id } : liked.contains(verse.id)
+        let kind = bookmark ? (remove ? "VERSE_UNSAVE" : "VERSE_SAVE") : (remove ? "VERSE_UNLIKE" : "VERSE_LIKE")
+        mutating = true
+        Task {
+            defer { mutating = false }
+            do {
+                try await event(kind, verse: verse.id)
+                if bookmark {
                     saved.removeAll { $0.id == verse.id }
-                    if !isSaved { saved.insert(verse, at: 0) }
-                } catch { message = error.localizedDescription }
-            }
-        }.disabled(mutating || (account.email != nil && !libraryReady))
+                    if !remove { saved.insert(verse, at: 0) }
+                } else if remove {
+                    liked.remove(verse.id)
+                } else {
+                    liked.insert(verse.id)
+                }
+            } catch { message = error.localizedDescription }
+        }
     }
     private func event(_ kind: String, verse: UUID, duration: Int = 0) async throws {
         let receipt: EventReceipt = try await account.request("interactions", body: [
@@ -242,14 +238,6 @@ struct LiveReader: View {
             guard owner == account.owner, requestID == id, !Task.isCancelled else { return }
             message = error.localizedDescription
         }
-    }
-}
-
-private struct ScrollViewIfNeeded: View {
-    let text: String
-    var body: some View {
-        let verse = Text(text).font(.custom("Urbanist-SemiBold", size: 30, relativeTo: .title)).fixedSize(horizontal: false, vertical: true)
-        ViewThatFits(in: .vertical) { verse; ScrollView { verse } }
     }
 }
 

@@ -2,6 +2,23 @@ import Network
 import XCTest
 
 final class PilotUITests: XCTestCase {
+    func testSwipeBetweenOfflineVerses() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO",
+                               "-reader.live", "NO", "-readingVerse", "1"]
+        app.launch()
+        app.tabBars.buttons["Read"].tap()
+        let first = app.staticTexts["Psalm 23:1 · KJV"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertTrue(first.isHittable)
+        app.swipeUp()
+        let second = app.staticTexts["Psalm 23:2 · KJV"].firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertTrue(second.isHittable)
+        app.swipeDown()
+        XCTAssertTrue(first.isHittable)
+    }
+
     func testCaptureMobileDesignReference() {
         let app = XCUIApplication()
         app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO", "-reader.live", "NO", "-readingVerse", "1", "-faithMode", "NO", "-darkAppearance", "NO", "-lastCheckIn", "0", "-checkInDays", "", "-lastDNSCheck", ""]
