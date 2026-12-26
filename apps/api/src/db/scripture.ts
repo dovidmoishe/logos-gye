@@ -1,7 +1,8 @@
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -139,6 +140,10 @@ export const bibleVerses = pgTable(
       table.verse,
     ),
     index('bible_verses_translation_id_idx').on(table.translationId),
+    index('bible_verses_text_search_idx').using(
+      'gin',
+      sql`to_tsvector('english', ${table.text})`,
+    ),
   ],
 );
 
@@ -420,6 +425,67 @@ export const feedSessionsRelations = relations(feedSessions, ({ one }) => ({
 }));
 
 // ---------------------------------------------------------------------------
+// Study: highlights, notes and reading plans
+// ---------------------------------------------------------------------------
+
+export const verseAnnotations = pgTable(
+  'verse_annotations',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    verseId: uuid('verse_id')
+      .notNull()
+      .references(() => bibleVerses.id, { onDelete: 'cascade' }),
+    color: varchar('color', { length: 16 }),
+    note: text('note'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.verseId] }),
+    index('verse_annotations_user_updated_idx').on(table.userId, table.updatedAt),
+  ],
+);
+
+export const readingPlanEnrollments = pgTable(
+  'reading_plan_enrollments',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    planId: varchar('plan_id', { length: 64 }).notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.planId] })],
+);
+
+export const readingPlanDays = pgTable(
+  'reading_plan_days',
+  {
+    userId: uuid('user_id').notNull(),
+    planId: varchar('plan_id', { length: 64 }).notNull(),
+    day: integer('day').notNull(),
+    completedAt: timestamp('completed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.planId, table.day] }),
+    foreignKey({
+      columns: [table.userId, table.planId],
+      foreignColumns: [readingPlanEnrollments.userId, readingPlanEnrollments.planId],
+    }).onDelete('cascade'),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Schema export
 // ---------------------------------------------------------------------------
 
@@ -435,4 +501,7 @@ export const schema = {
   userTopicAffinities,
   userEvents,
   feedSessions,
+  verseAnnotations,
+  readingPlanEnrollments,
+  readingPlanDays,
 };
