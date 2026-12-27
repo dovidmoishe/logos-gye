@@ -66,6 +66,7 @@ struct LiveReader: View {
         }
         .background(PilotTheme.canvas).screenTitle("Read")
         .toolbar {
+            NavigationLink(value: StudyRoute.library) { Label("Bible", systemImage: "books.vertical") }
             Menu {
                 Button(account.email ?? "Sign in to Logos", systemImage: "person.crop.circle") { sheet = .account }
                 if account.email != nil {

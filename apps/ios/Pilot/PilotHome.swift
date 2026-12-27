@@ -44,6 +44,7 @@ struct PilotHome: View {
     @Environment(\.scenePhase) private var phase
     @ObservedObject private var authorization = AuthorizationCenter.shared
     @StateObject private var reader = ReaderAccount()
+    @StateObject private var bible = BibleStore()
     @State private var readerPath = NavigationPath()
 
     var body: some View {
@@ -60,15 +61,21 @@ struct PilotHome: View {
                     HomeView(reference: reader.live ? reader.resume?.reference : ((1...6).contains(readingVerse) ? "Psalm 23:\(readingVerse)" : nil), checkIn: { sheet = .checkIn }, read: {
                         readerPath = NavigationPath()
                         tab = .read
+                    }, study: { route in
+                        readerPath = NavigationPath()
+                        readerPath.append(route)
+                        tab = .read
                     }, settings: { sheet = .settings })
                     .tabItem { Label("Home", systemImage: "house") }.tag(AppTab.home)
                     NavigationStack(path: $readerPath) {
-                        if reader.live {
-                            LiveReader(finish: { tab = .home }).id(reader.owner)
-                        } else {
-                            ScriptureReader(verse: $readingVerse, finish: { tab = .home })
-                                .toolbar { Button("Explore KJV") { reader.setLive(true) } }
-                        }
+                        Group {
+                            if reader.live {
+                                LiveReader(finish: { tab = .home }).id(reader.owner)
+                            } else {
+                                ScriptureReader(verse: $readingVerse, finish: { tab = .home })
+                                    .toolbar { Button("Explore KJV") { reader.setLive(true) } }
+                            }
+                        }.studyDestinations()
                     }
                     .tabItem { Label("Read", systemImage: "book") }.tag(AppTab.read)
                     NavigationStack { ProtectionView() }
@@ -99,6 +106,7 @@ struct PilotHome: View {
         .font(.custom("Satoshi-Regular", size: 17, relativeTo: .body))
         .tint(PilotTheme.lilac)
         .environmentObject(reader)
+        .environmentObject(bible)
         .task(id: reader.sessionExpiration) {
             guard let expiration = reader.sessionExpiration else { return }
             do { try await Task.sleep(for: .seconds(max(0, expiration - Date.now.timeIntervalSince1970))) }
@@ -128,6 +136,7 @@ private struct HomeView: View {
     let reference: String?
     let checkIn: () -> Void
     let read: () -> Void
+    let study: (StudyRoute) -> Void
     let settings: () -> Void
     @AppStorage("checkInDays") private var savedDays = ""
     @AppStorage("lastCheckIn") private var lastCheckIn = 0.0
@@ -176,6 +185,9 @@ private struct HomeView: View {
                                     Image(systemName: "chevron.right").font(.caption)
                                 }.padding().background(PilotTheme.card, in: RoundedRectangle(cornerRadius: 14))
                             }.buttonStyle(.plain)
+                        }
+                        if ReaderAccount.apiOrigin != nil {
+                            VerseOfTheDayCard(date: timeline.date, open: study)
                         }
                     }.padding(22).frame(maxWidth: 540)
                 }.frame(maxWidth: .infinity).background(PilotTheme.canvas)

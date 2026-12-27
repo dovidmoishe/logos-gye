@@ -550,4 +550,39 @@ final class PilotUITests: XCTestCase {
         app.buttons["Delete check-in"].tap()
         XCTAssertFalse(app.buttons["Delete check-in"].exists)
     }
+
+    func testBrowseBibleAndSearchReference() throws {
+        guard ProcessInfo.processInfo.environment["LOGOS_TEST_LIVE_READER"] == "1" else {
+            throw XCTSkip("Requires a running, seeded reading API.")
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO", "-reader.live", "YES"]
+        app.launch()
+        app.tabBars.buttons["Read"].tap()
+        let permission = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
+        if permission.waitForExistence(timeout: 2) { permission.tap() }
+        let bible = app.navigationBars.buttons["Bible"]
+        XCTAssertTrue(bible.waitForExistence(timeout: 8))
+        bible.tap()
+        let genesis = app.buttons["Genesis"]
+        XCTAssertTrue(genesis.waitForExistence(timeout: 12))
+        genesis.tap()
+        app.buttons["Chapter 1"].tap()
+        XCTAssertTrue(app.navigationBars["Genesis 1"].waitForExistence(timeout: 12))
+        let firstVerse = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Verse 1. In the beginning'")).firstMatch
+        XCTAssertTrue(firstVerse.waitForExistence(timeout: 12))
+        app.buttons["Next chapter, Genesis 2"].tap()
+        XCTAssertTrue(app.navigationBars["Genesis 2"].waitForExistence(timeout: 12))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Bible"].waitForExistence(timeout: 4))
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        search.tap()
+        search.typeText("1 Cor 13:4-7\n")
+        XCTAssertTrue(app.navigationBars["1 Corinthians 13"].waitForExistence(timeout: 12))
+        let anchor = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Verse 4. Charity suffereth long'")).firstMatch
+        XCTAssertTrue(anchor.waitForExistence(timeout: 12))
+        XCTAssertTrue(anchor.isHittable)
+    }
 }
