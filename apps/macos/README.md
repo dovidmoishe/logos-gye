@@ -23,7 +23,7 @@ macOS 14 or later. SwiftUI, Swift 5 language mode, no third-party dependencies.
 - **Settings** (⌘,): Account, Reading (appearance, text size with preview, translation) and General (menu bar extra, hotkey).
 - Loading, empty and error states with Try Again everywhere, dark mode, VoiceOver labels and actions on verses, and keyboard navigation throughout.
 
-Not built: **Protection on the Mac** (`NEDNSSettingsManager` with Cloudflare for Families). It needs the DNS Settings network-extension entitlement and real signing, and it couldn't be tested here, so it was left out rather than shipped half-working.
+- **Protection** (sidebar): whole-Mac website filtering through encrypted DNS, like the iPhone. Choose Logos DNS (signed in, counts toward agreed partner reports) or Cloudflare for Families (private, works as a guest). After turning it on, approve Logos under System Settings › Network › Filters. Signed-in Macs register under Devices as "Mac" and can save connection checks. Signing out switches a Logos DNS configuration back to the family filter. Builds without the DNS Settings entitlement show an explanation instead of the controls.
 
 ## Run
 
@@ -77,7 +77,7 @@ The project signs ad hoc ("Sign to Run Locally"), with Hardened Runtime and App 
    - **Developer ID (direct download)**: sign with a *Developer ID Application* certificate, archive, notarize with `xcrun notarytool submit … --wait`, then `xcrun stapler staple`. Ship as a DMG or zip. Updates are yours to deliver (for example with Sparkle, which would need an extra sandbox exception for its XPC installer).
    - **Mac App Store**: sign with *Apple Distribution*, use a Mac App Store provisioning profile, upload through Xcode Organizer or `xcrun altool`/Transporter, and fill in the privacy nutrition label. Sandbox is mandatory, and the current entitlements already meet that. Reuse the iPhone app's App Store Connect record (universal purchase) or create a separate macOS one.
 3. **Keychain.** Signed builds store the session in the data protection keychain (`kSecUseDataProtectionKeychain`). Unsigned builds lack the entitlement for it, so they fall back to the login keychain. Each unsigned or ad-hoc rebuild has a new code hash, so macOS may show a Keychain prompt when an old build's item is read. Team-signed builds don't have this problem.
-4. **Protection (later).** DNS filtering on the Mac needs `com.apple.developer.networking.networkextension` with `dns-settings`, a provisioning profile that includes it, and Developer ID or App Store signing. Keep it in a separate entitlements file used only in Release so unsigned CI builds still compile.
+4. **Protection.** Signing lives in `Signing.xcconfig`. By default builds are ad hoc and use `LogosMac.entitlements`, so filtering shows as unavailable. To build with filtering, sign in to the team's Apple account in Xcode › Settings › Accounts, copy `Signing.local.example.xcconfig` to `Signing.local.xcconfig` (ignored by git) and build. Xcode then registers `org.logosgye.mac` and adds DNS Settings to its profile. The local file switches to `LogosMacProtection.entitlements` (`com.apple.developer.networking.networkextension` = `dns-settings`). Release distribution needs the same entitlement in the Developer ID or Mac App Store profile.
 
 ## Untested or known gaps
 
@@ -85,5 +85,6 @@ The project signs ad hoc ("Sign to Run Locally"), with Hardened Runtime and App 
 - The **real Keychain save after sign-in** (data protection keychain on a signed build) is untested. Only the unsigned login-keychain read path was exercised.
 - **The menu bar extra and the ⌥⌘L hotkey were not driven by real clicks or keystrokes.** UI scripting isn't permitted on the build machine. Their content was rendered and inspected through the debug launch arguments. The hotkey registers without error, but actually pressing it was never tested.
 - Sandbox behaviour was only checked at compile time, because unsigned builds don't apply entitlements at runtime.
+- **Protection has not run on a real Mac yet.** It compiles and shows the unavailable state in unsigned builds, but turning the filter on, the System Settings approval step, Logos DNS and saved checks all need the team-signed build described above.
 - The **translation picker** stays hidden locally because only the KJV is seeded.
 - Light and dark mode were checked visually. VoiceOver labels exist but were not walked through with VoiceOver on.

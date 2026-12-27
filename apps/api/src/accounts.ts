@@ -207,7 +207,7 @@ export class AccountService {
         .values({
           id: randomUUID(),
           owner,
-          name: platform === "android" ? "Android" : "iPhone",
+          name: platform === "android" ? "Android" : platform === "mac" ? "Mac" : "iPhone",
           installationId: installation,
           pairingExpiresAt: Date.now(),
         })

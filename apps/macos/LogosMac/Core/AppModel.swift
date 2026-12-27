@@ -55,6 +55,7 @@ enum Preference {
     static let shared = AppModel()
 
     let account = Account()
+    let protection: Protection
 
     private(set) var books: [BibleBook] = []
     private(set) var booksPhase = Phase.idle
@@ -100,6 +101,7 @@ enum Preference {
     }
 
     private init() {
+        protection = Protection(account: account)
         Preference.register()
         account.onChange = { [weak self] in self?.accountChanged() }
     }
@@ -116,6 +118,7 @@ enum Preference {
         annotationsPhase = .idle
         savedPhase = .idle
         progressPhase = .idle
+        Task { await protection.accountChanged() }
         if account.isSignedIn { Task { await loadPersonal() } }
     }
 

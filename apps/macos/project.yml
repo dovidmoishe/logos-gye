@@ -18,11 +18,18 @@ targets:
   LogosMac:
     type: application
     platform: macOS
+    # Signing and entitlements live in Signing.xcconfig so a local, ignored file can add the team.
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
     sources:
       - path: LogosMac
         excludes: ["Info.plist"]
       # Shared with the iPhone app. Referenced, not copied.
       - path: ../ios/Shared/StudyAPI.swift
+        group: Shared
+      # DNS probe shared with the iPhone website filter.
+      - path: ../ios/Pilot/ResolverProbe.swift
         group: Shared
       # Brand display font and its licence, plus the horizon artwork used on Today.
       - path: ../ios/Pilot/Fonts/Urbanist-SemiBold.ttf
@@ -57,10 +64,6 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         # Info.plist is run through the C preprocessor so the localhost ATS exception exists in Debug only.
         INFOPLIST_PREPROCESS: YES
-        CODE_SIGN_ENTITLEMENTS: LogosMac/LogosMac.entitlements
-        CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_IDENTITY: "-"
-        DEVELOPMENT_TEAM: ""
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_APP_SANDBOX: YES
         ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES

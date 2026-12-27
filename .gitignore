@@ -8,3 +8,4 @@ dist/
 xcuserdata/
 DerivedData/
 apps/dashboard/public/brand/Satoshi-Regular.woff2
+apps/macos/Signing.local.xcconfig
