@@ -9,6 +9,8 @@ See [Contributing](CONTRIBUTING.md) to set up a development environment and subm
 | apps/dashboard | Next.js App Router UI with Zustand, Axios and Tailwind CSS |
 | apps/api | NestJS Scripture, account, device and partner APIs with Drizzle ORM and PostgreSQL 17 + pgvector |
 | apps/ios | Native Xcode project and physical-device verification guide |
+| apps/macos | Native macOS study app (XcodeGen project) sharing `apps/ios/Shared/StudyAPI.swift` |
+| apps/android | Native Android reader, protection and accountability app |
 | infra | Docker build targets and local Compose stack |
 | .github/workflows | Node and iOS CI |
 
@@ -47,6 +49,14 @@ For a fresh development database without a dump, run `npm run seed:scripture -w 
 | GET /topics, POST /onboarding/topics | Browse topics and select up to ten |
 | POST /interactions | Record reading actions with a per-request ID for retry handling |
 | GET and PATCH /users/me | Read and edit the signed-in reader’s profile |
+| GET /translations, GET /books, GET /books/:order/chapters/:chapter | Guest browsing by book order, with previous and next chapter. `?translation=` defaults to KJV |
+| GET /search?q= | Guest passage lookup such as `1 Cor 13:4-7`, otherwise ranked full-text search |
+| GET /verse-of-the-day?date= | Guest daily verse from a curated two-month cycle |
+| GET, PUT /annotations, PUT /annotations/:verseId | Signed-in private highlights (five colors) and notes. Saving neither removes it |
+| GET /plans, GET /plans/:id, GET /plans/progress | Six generated reading plans and the signed-in reader’s progress |
+| POST /plans/:id/start, PUT /plans/:id/days/:day, DELETE /plans/:id | Start, check off days or leave a plan |
+
+To add another public-domain translation in the same JSON format as `apps/api/data/kjv.json`, run `node dist/reading/jobs/seed-bible.js --file /absolute/path/web.json --code WEB` from apps/api after building. Only the KJV feeds the ranked reader. Confirm the licence before loading a translation.
 
 When the Mac email-test stack is running, open [the local dashboard](http://127.0.0.1:54321/partners) and [Mailpit](http://127.0.0.1:54324). This dashboard uses the same local account and database as the Debug iPhone app. Run `infra/supabase/local/start.sh` to start or update the stack.
 

@@ -34,6 +34,16 @@ jobs:
           xcodebuild -project apps/ios/Logos.xcodeproj -scheme Logos -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Logos.xcarchive" CODE_SIGNING_ALLOWED=NO archive
           apps/ios/scripts/check-release-archive.sh "$RUNNER_TEMP/Logos.xcarchive"
       - run: swiftc apps/ios/Pilot/ResolverProbe.swift apps/ios/Validation/main.swift -o /tmp/check && /tmp/check
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Mac app (unsigned)
+        run: |
+          xcodebuild -project apps/macos/LogosMac.xcodeproj -scheme LogosMac -configuration Debug -derivedDataPath "$RUNNER_TEMP/mac-dd" build CODE_SIGNING_ALLOWED=NO
+          xcodebuild -project apps/macos/LogosMac.xcodeproj -scheme LogosMac -configuration Release -derivedDataPath "$RUNNER_TEMP/mac-dd" build CODE_SIGNING_ALLOWED=NO
+      - name: Test shared study models on macOS
+        run: xcodebuild -project apps/macos/LogosMac.xcodeproj -scheme LogosMac -derivedDataPath "$RUNNER_TEMP/mac-dd" test CODE_SIGNING_ALLOWED=NO
   android:
     runs-on: ubuntu-latest
     defaults:
