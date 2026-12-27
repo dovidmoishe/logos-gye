@@ -12,12 +12,14 @@ import android.view.View
 import android.widget.*
 import java.util.concurrent.Executors
 
-internal enum class Page { INTRO, HOME, CHECK, SETTINGS, AUTH, READ, TOPICS, SAVED, CHAPTER, PROTECTION, FILTER, SHIELD, PARTNERS, INVITE, REPORT, PREVIEW, PAIR }
+internal enum class Page { INTRO, HOME, CHECK, SETTINGS, AUTH, READ, TOPICS, SAVED, CHAPTER, PROTECTION, FILTER, SHIELD, PARTNERS, INVITE, REPORT, PREVIEW, PAIR,
+    BIBLE, BOOK, PASSAGE, SEARCH, NOTES, PLANS, PLAN }
 
 class ReaderActivity : Activity() {
     internal val prefs by lazy { getSharedPreferences("logos", MODE_PRIVATE) }
     internal val account by lazy { Account(this) }
     internal val reader by lazy { Reading(this) }
+    internal val study by lazy { Study(this) }
     internal val protection by lazy { Protection(this) }
     internal val partners by lazy { Partners(this) }
     private val jobs = Executors.newSingleThreadExecutor()
@@ -51,6 +53,7 @@ class ReaderActivity : Activity() {
         challenge = state?.getString("challenge").orEmpty()
         pendingFilter = state?.getString("filter").orEmpty()
         authReturn = state?.getString("return")?.let(Page::valueOf) ?: Page.HOME
+        study.restore(state)
         val initial = when {
             !prefs.getBoolean("introduced", false) -> Page.INTRO
             prefs.getBoolean("accountPending", false) && account.email == null -> Page.AUTH
@@ -68,6 +71,7 @@ class ReaderActivity : Activity() {
         out.putString("email", email)
         out.putString("challenge", challenge)
         out.putString("filter", pendingFilter)
+        study.save(out)
     }
     override fun onResume() {
         super.onResume()
@@ -80,7 +84,7 @@ class ReaderActivity : Activity() {
 
     internal fun show(next: Page) {
         if (account.session != null && account.active == null) clearAccount()
-        if (account.owner != ownerAtRender) reader.reset()
+        if (account.owner != ownerAtRender) { reader.reset(); study.reset() }
         ownerAtRender = account.owner
         if (page == Page.READ && next != Page.READ) reader.leave()
         val previousPage = page
@@ -132,6 +136,13 @@ class ReaderActivity : Activity() {
             Page.INVITE -> partners.invite()
             Page.REPORT -> partners.report()
             Page.PREVIEW -> partners.preview()
+            Page.BIBLE -> study.bible()
+            Page.BOOK -> study.book()
+            Page.PASSAGE -> study.passage()
+            Page.SEARCH -> study.search()
+            Page.NOTES -> study.notesList()
+            Page.PLANS -> study.plansList()
+            Page.PLAN -> study.plan()
         }
         content.addView(feedback, if (content.childCount > 0) 1 else 0)
         if (GlassNavigation.contains(next)) {
@@ -283,6 +294,7 @@ class ReaderActivity : Activity() {
         if (prefs.getString("dnsMode", "") == "account" && android.net.VpnService.prepare(this) == null)
             startForegroundService(Intent(this, DnsTunnel::class.java))
         reader.reset()
+        study.reset()
     }
     @Deprecated("Platform back callback")
     override fun onBackPressed() {
@@ -294,6 +306,7 @@ class ReaderActivity : Activity() {
             Page.INVITE, Page.REPORT, Page.PREVIEW -> show(Page.PARTNERS)
             Page.PARTNERS, Page.SHIELD, Page.FILTER -> show(Page.PROTECTION)
             Page.PAIR -> show(Page.FILTER)
+            in Study.pages -> study.back()
             else -> show(Page.HOME)
         }
     }

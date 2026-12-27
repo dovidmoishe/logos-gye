@@ -27,7 +27,7 @@ internal class GlassNavigation(
     companion object {
         private val pages = listOf(Page.HOME, Page.READ, Page.PROTECTION)
         private fun tab(page: Page) = when (page) {
-            Page.CHAPTER, Page.SAVED -> Page.READ
+            Page.CHAPTER, Page.SAVED, in Study.pages -> Page.READ
             Page.FILTER, Page.SHIELD, Page.PARTNERS, Page.REPORT, Page.PREVIEW, Page.INVITE, Page.PAIR -> Page.PROTECTION
             else -> page
         }

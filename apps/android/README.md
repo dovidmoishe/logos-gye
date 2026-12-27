@@ -13,6 +13,7 @@ The regular pilot uses `app.withlogos.mobile` and the production Logos API. Andr
 | --- | --- |
 | Home | Voluntary check-ins, streak, trailing week, resume reading, appearance, encouragement style and a Sunday evening reminder. Feelings and dates stay on the phone. |
 | Read | Guest discoveries, personalized feed, reading topics, chapter view, likes, saved verses, sharing and offline Psalm 23. Android Keystore protects the session. |
+| Bible study | From **Read**, browse books by testament and chapter, read with previous/next chapter, text size and (when the API has several) translation choices, and resume the last chapter. Search takes references such as `John 3:16` or `Ps 23` and words. Tap a verse to highlight it in five colors, add a note, copy or share. **Highlights & Notes** lists them newest first. Reading plans track checked-off days and the next unread day. Home shows the verse of the day. Highlights, notes and plan progress require sign-in. |
 | Protection | Approve a DNS-only VPN to use Cloudflare for Families or the account-linked Logos resolver. Run the safe connection check from this screen. If sign-in expires, Cloudflare for Families takes over. Choose Use Logos DNS after signing in again to resume partner block counts. |
 | Shield | Select installed apps or Android app categories and enable Logos app pause in Accessibility settings. The service receives window-state changes for the selected packages and cannot read screen contents. Selected domains and their subdomains can also be blocked locally while the DNS filter is active. |
 | Accountability | Connect the phone automatically on sign-in, invite or respond to partners, choose block emails and protection-gap emails separately, share back, view agreed reports and revoke access. Guest pairing passes support an existing dashboard device. |
@@ -35,4 +36,4 @@ adb reverse tcp:3901 tcp:3901
 adb shell am start -n app.withlogos.mobile.local/app.withlogos.reader.ReaderActivity
 ```
 
-The local debug variant has a separate application ID and account storage. The release build always uses the hosted HTTPS API. To exercise account-linked DNS, configure the API to issue a device resolver URL with a certificate the phone trusts.
+If the API runs on another port, forward it instead, for example `adb reverse tcp:3901 tcp:3001`. The local debug variant has a separate application ID and account storage. The release build always uses the hosted HTTPS API. To exercise account-linked DNS, configure the API to issue a device resolver URL with a certificate the phone trusts.
