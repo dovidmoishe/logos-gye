@@ -8,6 +8,8 @@ struct VerseInspector: View {
     @Environment(AppModel.self) private var app
     @Environment(StudyWindowModel.self) private var model
     @State private var draft = ""
+    /// The note as it stood when editing began or last synced, so edits elsewhere don't look like local edits.
+    @State private var baseline = ""
     @State private var editing: ReadingVerse?
     @State private var saving = false
     @State private var error: String?
@@ -15,7 +17,8 @@ struct VerseInspector: View {
 
     private var primary: ReadingVerse? { verses.count == 1 ? verses[0] : nil }
     private var savedNote: String { editing.flatMap { app.mark(for: $0.id)?.note } ?? "" }
-    private var dirty: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines) != savedNote }
+    private var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var dirty: Bool { trimmedDraft != baseline }
 
     var body: some View {
         Group {
@@ -44,6 +47,11 @@ struct VerseInspector: View {
         .onChange(of: primary?.id) { _, _ in
             commitIfNeeded()
             begin(primary)
+        }
+        .onChange(of: savedNote) { _, note in
+            // Adopt saves from another window or a late load unless this inspector has its own unsaved edit.
+            if !dirty { draft = note }
+            if !dirty || trimmedDraft == note { baseline = note }
         }
         .onDisappear { commitIfNeeded() }
     }
@@ -148,6 +156,7 @@ struct VerseInspector: View {
     private func begin(_ verse: ReadingVerse?) {
         editing = verse
         draft = verse.flatMap { app.mark(for: $0.id)?.note } ?? ""
+        baseline = draft
         error = nil
     }
 

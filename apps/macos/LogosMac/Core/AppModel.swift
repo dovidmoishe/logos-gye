@@ -104,7 +104,11 @@ enum Preference {
         account.onChange = { [weak self] in self?.accountChanged() }
     }
 
+    /// Bumped on every sign-in, sign-out or account switch so late replies cannot touch the new account's state.
+    private var accountEpoch = 0
+
     private func accountChanged() {
+        accountEpoch += 1
         marks = [:]
         markedVerses = [:]
         saved = []
@@ -199,7 +203,9 @@ enum Preference {
 
     func loadAnnotations(in ref: ChapterRef) async {
         guard account.isSignedIn else { return }
-        do { merge(try await study.annotations(in: ref)) } catch {}
+        let epoch = accountEpoch
+        guard let rows = try? await study.annotations(in: ref), epoch == accountEpoch else { return }
+        merge(rows)
     }
 
     func loadAllAnnotations() async {
@@ -209,13 +215,15 @@ enum Preference {
 
     private func fetchAllAnnotations() async {
         guard account.isSignedIn else { return }
+        let epoch = accountEpoch
         annotationsPhase = .loading
         do {
             let rows = try await study.annotations()
+            guard epoch == accountEpoch else { return }
             marks = [:]
             merge(rows)
             annotationsPhase = .loaded
-        } catch { annotationsPhase = .failed(error.localizedDescription) }
+        } catch where epoch == accountEpoch { annotationsPhase = .failed(error.localizedDescription) } catch {}
     }
 
     private func merge(_ rows: [VerseAnnotation]) {
@@ -236,14 +244,16 @@ enum Preference {
         let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         let note = trimmed?.isEmpty == false ? trimmed : nil
         let previous = marks[verse.id]
+        let epoch = accountEpoch
         markedVerses[verse.id] = verse
         marks[verse.id] = color == nil && note == nil ? nil : VerseMark(color: color, note: note, updatedAt: previous?.updatedAt)
         do {
             let saved = try await study.annotate(verse.id, color: color, note: note)
+            guard epoch == accountEpoch else { return }
             if saved.color == nil && saved.note == nil { marks[verse.id] = nil }
             else { marks[verse.id] = VerseMark(color: saved.color, note: saved.note, updatedAt: saved.updatedAt ?? ISO8601DateFormatter().string(from: .now)) }
         } catch {
-            marks[verse.id] = previous
+            if epoch == accountEpoch { marks[verse.id] = previous }
             throw error
         }
     }
@@ -264,17 +274,21 @@ enum Preference {
     private func fetchSaved() async {
         guard account.isSignedIn else { return }
         struct Library: Decodable { let saved: [ReadingVerse] }
+        let epoch = accountEpoch
         savedPhase = .loading
         do {
             let data = try await account.perform("reading/library", method: "GET", body: nil, personal: true)
-            saved = try JSONDecoder().decode(Library.self, from: data).saved
+            let rows = try JSONDecoder().decode(Library.self, from: data).saved
+            guard epoch == accountEpoch else { return }
+            saved = rows
             savedPhase = .loaded
-        } catch { savedPhase = .failed(error.localizedDescription) }
+        } catch where epoch == accountEpoch { savedPhase = .failed(error.localizedDescription) } catch {}
     }
 
     func setSaved(_ verse: ReadingVerse, _ value: Bool) async throws {
         struct Receipt: Decodable { let accepted: Int }
         let before = saved
+        let epoch = accountEpoch
         if value { if !isSaved(verse.id) { saved.insert(verse, at: 0) } } else { saved.removeAll { $0.id == verse.id } }
         do {
             let data = try await account.perform("reading/interactions", method: "POST", body: [
@@ -285,7 +299,7 @@ enum Preference {
                 throw APIError(message: "Logos couldn’t record this change.")
             }
         } catch {
-            saved = before
+            if epoch == accountEpoch { saved = before }
             throw error
         }
     }
@@ -327,12 +341,15 @@ enum Preference {
 
     private func fetchProgress() async {
         guard account.isSignedIn else { return }
+        let epoch = accountEpoch
         progressPhase = .loading
         do {
-            progress = try await study.planProgress()
+            let rows = try await study.planProgress()
+            guard epoch == accountEpoch else { return }
+            progress = rows
             progressPhase = .loaded
-            for row in progress where planDetails[row.planId] == nil { _ = try? await loadPlan(row.planId) }
-        } catch { progressPhase = .failed(error.localizedDescription) }
+            for row in rows where planDetails[row.planId] == nil { _ = try? await loadPlan(row.planId) }
+        } catch where epoch == accountEpoch { progressPhase = .failed(error.localizedDescription) } catch {}
     }
 
     func progress(for plan: String) -> ReadingPlanProgress? { progress.first { $0.planId == plan } }
@@ -344,16 +361,21 @@ enum Preference {
 
     func startPlan(_ id: String) async throws {
         _ = try await loadPlan(id)
-        store(try await study.startPlan(id))
+        let epoch = accountEpoch
+        let row = try await study.startPlan(id)
+        if epoch == accountEpoch { store(row) }
     }
 
     func setDay(_ day: Int, of plan: String, completed: Bool) async throws {
-        store(try await study.mark(plan: plan, day: day, completed: completed))
+        let epoch = accountEpoch
+        let row = try await study.mark(plan: plan, day: day, completed: completed)
+        if epoch == accountEpoch { store(row) }
     }
 
     func leavePlan(_ id: String) async throws {
+        let epoch = accountEpoch
         try await study.leavePlan(id)
-        progress.removeAll { $0.planId == id }
+        if epoch == accountEpoch { progress.removeAll { $0.planId == id } }
     }
 
     /// Today's reading for each plan in progress: the first day not yet completed.

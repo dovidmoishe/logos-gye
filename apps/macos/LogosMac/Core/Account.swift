@@ -141,9 +141,11 @@ enum SessionKeychain {
                 ? "You’re offline. Check your connection and try again."
                 : "Logos couldn’t reach the server. Try again in a moment.")
         }
+        // A personal reply that arrives after sign-out or an account switch belongs to the old account.
+        if let token, token != session?.access_token { throw CancellationError() }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
-            if status == 401, let token, token == session?.access_token { expire() }
+            if status == 401, token != nil { expire() }
             let info = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
             var message = info?["message"] as? String
             if message == nil, let list = info?["message"] as? [String] { message = list.joined(separator: " ") }
