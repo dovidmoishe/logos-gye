@@ -27,6 +27,9 @@
 		E6709E0EB34CE8DDDF1C5CBB /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E09BF5F01CD3F3A8EB3CC62C /* Foundation.framework */; };
 		A710D56AC58A40E58B401025 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7C0C1836201047A5AA93CB17 /* PrivacyInfo.xcprivacy */; };
 		EAD5C1B98D3F14CE2FA9726B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2B6247D1B2B000DC6E8BCC97 /* Assets.xcassets */; };
+		5A7D10C0B1B1E00000000001 /* StudyAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7D10C0B1B1E00000000002 /* StudyAPI.swift */; };
+		5A7D10C0B1B1E00000000003 /* BibleStudy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7D10C0B1B1E00000000004 /* BibleStudy.swift */; };
+		5A7D10C0B1B1E00000000005 /* ReadingPlans.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7D10C0B1B1E00000000006 /* ReadingPlans.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -87,6 +90,9 @@
 		E09BF5F01CD3F3A8EB3CC62C /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		E96BA6119FE799F4906A1845 /* PilotHome.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PilotHome.swift; sourceTree = "<group>"; };
 		F32EB02244935879AD672A72 /* ResolverProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResolverProbe.swift; sourceTree = "<group>"; };
+		5A7D10C0B1B1E00000000002 /* StudyAPI.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StudyAPI.swift; sourceTree = "<group>"; };
+		5A7D10C0B1B1E00000000004 /* BibleStudy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BibleStudy.swift; sourceTree = "<group>"; };
+		5A7D10C0B1B1E00000000006 /* ReadingPlans.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReadingPlans.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -129,6 +135,8 @@
 				C8A1501CA30447E290D63002 /* ScriptureReader.swift */,
 				D2A1501CA30447E290D63002 /* ReaderClient.swift */,
 				D2A1501CA30447E290D63004 /* LiveReader.swift */,
+				5A7D10C0B1B1E00000000004 /* BibleStudy.swift */,
+				5A7D10C0B1B1E00000000006 /* ReadingPlans.swift */,
 				7C0C1836201047A5AA93CB17 /* PrivacyInfo.xcprivacy */,
 				2B6247D1B2B000DC6E8BCC97 /* Assets.xcassets */,
 				94E571CFAB4D2774884F40D0 /* Fonts */,
@@ -163,12 +171,21 @@
 			isa = PBXGroup;
 			children = (
 				00D6F0755FD152C38D3823BC /* Pilot */,
+				5A7D10C0B1B1E00000000007 /* Shared */,
 				00429350945850ABBE196A28 /* Products */,
 				1C68170681D2F0821B3FB65B /* Frameworks */,
 				4E0B8822F8E2E30DC3BDF9A7 /* PilotUITests */,
 				DF922229A30447E290D47853 /* ReaderDebug.xcconfig */,
 				13BBDD36907292CCF6985652 /* LogosShield */,
 			);
+			sourceTree = "<group>";
+		};
+		5A7D10C0B1B1E00000000007 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				5A7D10C0B1B1E00000000002 /* StudyAPI.swift */,
+			);
+			path = Shared;
 			sourceTree = "<group>";
 		};
 		4E0B8822F8E2E30DC3BDF9A7 /* PilotUITests */ = {
@@ -357,6 +374,9 @@
 				C8A1501CA30447E290D63001 /* ScriptureReader.swift in Sources */,
 				D2A1501CA30447E290D63001 /* ReaderClient.swift in Sources */,
 				D2A1501CA30447E290D63003 /* LiveReader.swift in Sources */,
+				5A7D10C0B1B1E00000000001 /* StudyAPI.swift in Sources */,
+				5A7D10C0B1B1E00000000003 /* BibleStudy.swift in Sources */,
+				5A7D10C0B1B1E00000000005 /* ReadingPlans.swift in Sources */,
 				BEDA77304C7654CAFCD39CA3 /* DashboardConnection.swift in Sources */,
 				2460254EA46DE9409CAA024E /* ScreenTimeProtection.swift in Sources */,
 				8F0010AA1BB0000000000001 /* ProtectionCheckIn.swift in Sources */,

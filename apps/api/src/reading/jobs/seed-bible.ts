@@ -17,13 +17,16 @@ import {
   KjvBible,
   normalizeKjvVerseText,
 } from '../offline/kjv';
-import { chunk, getScriptOptions } from './lib/script-config';
+import { chunk, getArgValue, getScriptOptions } from './lib/script-config';
 
+// Additional public-domain translations in the same JSON format load with
+// `--file /path/to/web.json --code WEB`. Only the KJV feeds the ranked reader.
 const KJV_PATH = join(__dirname, '../../../data/kjv.json');
+const SOURCE_PATH = getArgValue('file') ?? KJV_PATH;
 const INSERT_BATCH_SIZE = 500;
 
 const loadKjv = async (): Promise<KjvBible> => {
-  const raw = await readFile(KJV_PATH, 'utf8');
+  const raw = await readFile(SOURCE_PATH, 'utf8');
   const data = JSON.parse(raw) as KjvBible;
 
   if (!Array.isArray(data.verses) || data.verses.length === 0) {
@@ -36,6 +39,8 @@ const loadKjv = async (): Promise<KjvBible> => {
 const main = async () => {
   const options = getScriptOptions();
   const kjv = await loadKjv();
+  const code = (getArgValue('code') ?? kjv.metadata.shortname ?? 'KJV').toUpperCase();
+  const feeds = code === 'KJV';
   const selectedVerses = options.limit
     ? kjv.verses.slice(0, options.limit)
     : kjv.verses;
@@ -54,7 +59,7 @@ const main = async () => {
   ].sort((left, right) => left.bookOrder - right.bookOrder);
 
   console.log(
-    `Preparing KJV seed: ${bookSeeds.length} books, ${selectedVerses.length} verses`,
+    `Preparing ${code} seed: ${bookSeeds.length} books, ${selectedVerses.length} verses`,
   );
 
   if (options.dryRun) {
@@ -77,7 +82,7 @@ const main = async () => {
     const [translation] = await db
       .insert(bibleTranslations)
       .values({
-        code: 'KJV',
+        code,
         isActive: true,
         language: kjv.metadata.lang_short ?? 'en',
         license:
@@ -104,6 +109,7 @@ const main = async () => {
     for (const bookSeed of bookSeeds) {
       const existingBook = booksByOrder.get(bookSeed.bookOrder);
 
+      if (existingBook && !feeds) continue;
       if (existingBook) {
         const [updatedBook] = await db
           .update(bibleBooks)
@@ -165,7 +171,7 @@ const main = async () => {
         })
         .returning({ id: bibleVerses.id });
 
-      if (insertedVerses.length > 0) {
+      if (feeds && insertedVerses.length > 0) {
         await db
           .insert(feedItems)
           .values(insertedVerses.map((verse) => ({ verseId: verse.id })))
@@ -181,7 +187,7 @@ const main = async () => {
       .from(bibleVerses)
       .where(eq(bibleVerses.translationId, translation.id));
 
-    if (verseIds.length > 0) {
+    if (feeds && verseIds.length > 0) {
       for (const verseIdBatch of chunk(verseIds, INSERT_BATCH_SIZE)) {
         await db
           .insert(feedItems)
@@ -190,7 +196,7 @@ const main = async () => {
       }
     }
 
-    console.log(`KJV seed complete: ${processed} verses processed`);
+    console.log(`${code} seed complete: ${processed} verses processed`);
   } finally {
     await close();
   }

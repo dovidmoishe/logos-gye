@@ -134,6 +134,7 @@ internal fun ReaderActivity.home() {
         stateListAnimator = null
         text = "＋  Check in"; contentDescription = "Check in"
     }
+    study.verseOfTheDay()
     reader.resumeReference()?.let { button("Continue reading · $it") { show(Page.READ) }.apply {
         text = android.text.SpannableString("Continue reading\n$it").apply {
             setSpan(android.text.style.RelativeSizeSpan(.86f), 17, length, 0)

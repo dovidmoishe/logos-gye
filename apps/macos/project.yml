@@ -1,0 +1,108 @@
+# Regenerate LogosMac.xcodeproj after editing: cd apps/macos && xcodegen generate
+name: LogosMac
+options:
+  bundleIdPrefix: org.logosgye
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+targets:
+  LogosMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: LogosMac
+        excludes: ["Info.plist"]
+      # Shared with the iPhone app. Referenced, not copied.
+      - path: ../ios/Shared/StudyAPI.swift
+        group: Shared
+      # Brand display font and its licence, plus the horizon artwork used on Today.
+      - path: ../ios/Pilot/Fonts/Urbanist-SemiBold.ttf
+        group: Shared/Brand
+        buildPhase: resources
+      - path: ../ios/Pilot/Fonts/OFL.txt
+        group: Shared/Brand
+        buildPhase: resources
+      - path: ../ios/Pilot/Assets.xcassets/horizon_0.imageset/horizon_0.jpg
+        group: Shared/Brand
+        buildPhase: resources
+      - path: ../ios/Pilot/Assets.xcassets/horizon_1.imageset/horizon_1.jpg
+        group: Shared/Brand
+        buildPhase: resources
+      - path: ../ios/Pilot/Assets.xcassets/horizon_2.imageset/horizon_2.jpg
+        group: Shared/Brand
+        buildPhase: resources
+      - path: ../ios/Pilot/Assets.xcassets/horizon_3.imageset/horizon_3.jpg
+        group: Shared/Brand
+        buildPhase: resources
+      - path: ../ios/Pilot/Assets.xcassets/horizon_4.imageset/horizon_4.jpg
+        group: Shared/Brand
+        buildPhase: resources
+      - path: ../ios/Pilot/Assets.xcassets/horizon_5.imageset/horizon_5.jpg
+        group: Shared/Brand
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.logosgye.mac
+        PRODUCT_NAME: Logos
+        INFOPLIST_FILE: LogosMac/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        # Info.plist is run through the C preprocessor so the localhost ATS exception exists in Debug only.
+        INFOPLIST_PREPROCESS: YES
+        CODE_SIGN_ENTITLEMENTS: LogosMac/LogosMac.entitlements
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+      configs:
+        Debug:
+          LOGOS_READER_API: "http://127.0.0.1:3001"
+          INFOPLIST_PREPROCESSOR_DEFINITIONS: "LOGOS_LOCAL_API=1"
+        Release:
+          LOGOS_READER_API: "https://app.withlogos.app"
+  LogosMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: LogosMacTests
+      - path: ../ios/Shared/StudyAPI.swift
+        group: Shared
+      - path: LogosMac/Core/ScriptureText.swift
+        group: LogosMacTests/Under Test
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.logosgye.mac.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Automatic
+schemes:
+  LogosMac:
+    build:
+      targets:
+        LogosMac: all
+        LogosMacTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [LogosMacTests]
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

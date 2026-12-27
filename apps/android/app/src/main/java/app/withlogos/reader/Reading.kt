@@ -53,6 +53,7 @@ internal class Reading(private val ui: ReaderActivity) {
 
     fun open(): Unit = with(ui) {
         title("Read", if (offline) "Explore KJV" else "•••") { if (offline) toggleOffline() else menu() }
+        study.shortcuts()
         if (verses.isEmpty()) {
             val cached = if (!offline && account.email == null) legacy.getString("featured", null) else null
             verses = cached?.let { runCatching { JSONObject(it).getJSONArray("verses").objects() }.getOrNull() }?.takeIf { it.isNotEmpty() } ?: bundled
@@ -63,7 +64,7 @@ internal class Reading(private val ui: ReaderActivity) {
         val v = verses[position]
         val id = v.optString("verseId")
         val panel = column().apply { setPadding(dp(2), 0, 0, dp(24)) }
-        panel.minimumHeight = dp((resources.configuration.screenHeightDp - 327).coerceAtLeast(310))
+        panel.minimumHeight = dp((resources.configuration.screenHeightDp - 379).coerceAtLeast(280))
         panel.gravity = android.view.Gravity.CENTER_VERTICAL
         content.addView(panel)
         val landscapes = intArrayOf(

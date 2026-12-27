@@ -1,0 +1,573 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0038AC37C4DFBC4E1A6294B1 /* BookView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B912E2BEC73AB589BFDBDDF /* BookView.swift */; };
+		041A1A95D99184A84F1BFF5B /* ScriptureText.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7EAF3445E1A7453D8D5075E /* ScriptureText.swift */; };
+		08516E3B92A8954EB6EE1FF2 /* horizon_3.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 98F507CCD05C5C864BEE99C7 /* horizon_3.jpg */; };
+		18E0BFD89CAD4866E2769449 /* LogosMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1AB8EA0CA5FEC5F5C816531 /* LogosMacApp.swift */; };
+		1EDF72D1E1222D6C2A6A650C /* VerseInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D2EE2071A31B586774D9D41 /* VerseInspector.swift */; };
+		2D288DB4BE336D0875E730A6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7F9505FA5D97C6B8BCCF4982 /* Assets.xcassets */; };
+		2E7BE3668027869259D6AE77 /* horizon_5.jpg in Resources */ = {isa = PBXBuildFile; fileRef = B273FB6222CF00D2709912EB /* horizon_5.jpg */; };
+		3977944CD23671BB435A6FE5 /* StudyWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA75BC78559A2DFADDC3048C /* StudyWindow.swift */; };
+		4C7D89BEC5183ACD1559702E /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F3365E047C3EEFAB3754F33 /* SearchView.swift */; };
+		5186541149A377A8D2845EAA /* MenuBarContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = E68EC5ABF044045CC7954DC0 /* MenuBarContent.swift */; };
+		52639AAF3DABB7D15F187466 /* StudyModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E192AD495E073B8F4EA7A07E /* StudyModelTests.swift */; };
+		55BE23561846863319115F1D /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = A72000527F8FF16ADD55DDBB /* OFL.txt */; };
+		57FD81C126D8529F944D9E15 /* horizon_0.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 0DDD17E1857026304BDA8F3F /* horizon_0.jpg */; };
+		693ACB556F0FD03F6B94431D /* horizon_1.jpg in Resources */ = {isa = PBXBuildFile; fileRef = D2C8FBEF1B1524C4863C0B62 /* horizon_1.jpg */; };
+		6B49CE6B3FF0F1BA87662339 /* StudyAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE195D1925B7DF4235C6C22C /* StudyAPI.swift */; };
+		6C543BEBB5F4A78334C80220 /* StudyAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE195D1925B7DF4235C6C22C /* StudyAPI.swift */; };
+		6D83EF167ABF17989AC42A1A /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FCF55F63BF546F70F12CDED /* SignInView.swift */; };
+		80F434B2E4D9E1F310B9463D /* QuickLookupPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFABF67E35143D4273C3064B /* QuickLookupPanel.swift */; };
+		82CD903925FE59A516297807 /* ChapterReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84DAAC46EE3952DC15AC17AC /* ChapterReader.swift */; };
+		90EB8D59CF916A13811DDE90 /* Urbanist-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 2859E1B9A272D4EB79EC55AE /* Urbanist-SemiBold.ttf */; };
+		A23896226AB7B3B633477A33 /* GlobalHotKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72145F25F630088F80138CF3 /* GlobalHotKey.swift */; };
+		B52CB94CBB844F133579A746 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5F11F4495C369BC40E305CF /* Theme.swift */; };
+		B5F0844E7DC02305EA160B21 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F604392D0C431FBE1A1C1E0 /* Components.swift */; };
+		D1BF3C6E0A383A34F658F2B3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28C0BF56E15517187AEDB370 /* SettingsView.swift */; };
+		D22C11F08B863FA506575BCF /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3E94F92AFA6FE0763C267DB /* Account.swift */; };
+		DB2EE1D98C9FA97C47241B18 /* horizon_4.jpg in Resources */ = {isa = PBXBuildFile; fileRef = AF3A5383755822C48D03090D /* horizon_4.jpg */; };
+		DEF05578BBE1006293F96451 /* PlansView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBB9CEF91BEDC1A3A23C750B /* PlansView.swift */; };
+		E92FACCFC2F0B934E00B4B38 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0593312A46968F799D622A /* AppModel.swift */; };
+		EB79E5EAFC12F75B37D8A85B /* horizon_2.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 1DA117EF829B8465219D8FF2 /* horizon_2.jpg */; };
+		EF73C65B655B27CDE3EBD762 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3136EF5DE8A795E7A2A7FAB0 /* TodayView.swift */; };
+		EF89D94FD0E05D96F82D7633 /* PersonalViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC12574BBD6E0EED854F388E /* PersonalViews.swift */; };
+		F6E1CC89C0F63FB25D3F0C05 /* ScriptureText.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7EAF3445E1A7453D8D5075E /* ScriptureText.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0DDD17E1857026304BDA8F3F /* horizon_0.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = horizon_0.jpg; path = ../ios/Pilot/Assets.xcassets/horizon_0.imageset/horizon_0.jpg; sourceTree = "<group>"; };
+		14415A7B7CEC10A14CA2FE1E /* LogosMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LogosMac.entitlements; sourceTree = "<group>"; };
+		1DA117EF829B8465219D8FF2 /* horizon_2.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = horizon_2.jpg; path = ../ios/Pilot/Assets.xcassets/horizon_2.imageset/horizon_2.jpg; sourceTree = "<group>"; };
+		1F604392D0C431FBE1A1C1E0 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		2859E1B9A272D4EB79EC55AE /* Urbanist-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Urbanist-SemiBold.ttf"; path = "../ios/Pilot/Fonts/Urbanist-SemiBold.ttf"; sourceTree = "<group>"; };
+		28C0BF56E15517187AEDB370 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		3136EF5DE8A795E7A2A7FAB0 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
+		3FCF55F63BF546F70F12CDED /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
+		4D2EE2071A31B586774D9D41 /* VerseInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseInspector.swift; sourceTree = "<group>"; };
+		4F3365E047C3EEFAB3754F33 /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
+		72145F25F630088F80138CF3 /* GlobalHotKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotKey.swift; sourceTree = "<group>"; };
+		7B912E2BEC73AB589BFDBDDF /* BookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookView.swift; sourceTree = "<group>"; };
+		7F9505FA5D97C6B8BCCF4982 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		84DAAC46EE3952DC15AC17AC /* ChapterReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChapterReader.swift; sourceTree = "<group>"; };
+		90A064B0074773775A405B59 /* LogosMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LogosMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		98F507CCD05C5C864BEE99C7 /* horizon_3.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = horizon_3.jpg; path = ../ios/Pilot/Assets.xcassets/horizon_3.imageset/horizon_3.jpg; sourceTree = "<group>"; };
+		A3E94F92AFA6FE0763C267DB /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
+		A72000527F8FF16ADD55DDBB /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = OFL.txt; path = ../ios/Pilot/Fonts/OFL.txt; sourceTree = "<group>"; };
+		AA75BC78559A2DFADDC3048C /* StudyWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyWindow.swift; sourceTree = "<group>"; };
+		AC12574BBD6E0EED854F388E /* PersonalViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalViews.swift; sourceTree = "<group>"; };
+		AE195D1925B7DF4235C6C22C /* StudyAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyAPI.swift; path = ../ios/Shared/StudyAPI.swift; sourceTree = "<group>"; };
+		AF3A5383755822C48D03090D /* horizon_4.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = horizon_4.jpg; path = ../ios/Pilot/Assets.xcassets/horizon_4.imageset/horizon_4.jpg; sourceTree = "<group>"; };
+		B273FB6222CF00D2709912EB /* horizon_5.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = horizon_5.jpg; path = ../ios/Pilot/Assets.xcassets/horizon_5.imageset/horizon_5.jpg; sourceTree = "<group>"; };
+		BFABF67E35143D4273C3064B /* QuickLookupPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLookupPanel.swift; sourceTree = "<group>"; };
+		CBB9CEF91BEDC1A3A23C750B /* PlansView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlansView.swift; sourceTree = "<group>"; };
+		D1AB8EA0CA5FEC5F5C816531 /* LogosMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogosMacApp.swift; sourceTree = "<group>"; };
+		D2C8FBEF1B1524C4863C0B62 /* horizon_1.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = horizon_1.jpg; path = ../ios/Pilot/Assets.xcassets/horizon_1.imageset/horizon_1.jpg; sourceTree = "<group>"; };
+		DD0593312A46968F799D622A /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		E192AD495E073B8F4EA7A07E /* StudyModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyModelTests.swift; sourceTree = "<group>"; };
+		E5F11F4495C369BC40E305CF /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		E68EC5ABF044045CC7954DC0 /* MenuBarContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarContent.swift; sourceTree = "<group>"; };
+		F342A65DE4641EC59B80C22C /* LogosMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LogosMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F7EAF3445E1A7453D8D5075E /* ScriptureText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptureText.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		1BA7D1BD279077B1270CEFDE /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				7B912E2BEC73AB589BFDBDDF /* BookView.swift */,
+				84DAAC46EE3952DC15AC17AC /* ChapterReader.swift */,
+				1F604392D0C431FBE1A1C1E0 /* Components.swift */,
+				E68EC5ABF044045CC7954DC0 /* MenuBarContent.swift */,
+				AC12574BBD6E0EED854F388E /* PersonalViews.swift */,
+				CBB9CEF91BEDC1A3A23C750B /* PlansView.swift */,
+				4F3365E047C3EEFAB3754F33 /* SearchView.swift */,
+				28C0BF56E15517187AEDB370 /* SettingsView.swift */,
+				3FCF55F63BF546F70F12CDED /* SignInView.swift */,
+				AA75BC78559A2DFADDC3048C /* StudyWindow.swift */,
+				3136EF5DE8A795E7A2A7FAB0 /* TodayView.swift */,
+				4D2EE2071A31B586774D9D41 /* VerseInspector.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		2BBDA3CACF2FD8607A0CAC5C /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				AE195D1925B7DF4235C6C22C /* StudyAPI.swift */,
+				5BF040A4904DA94C0554D69B /* Brand */,
+			);
+			name = Shared;
+			sourceTree = "<group>";
+		};
+		2C4BA4FEE0AC5AC834F74969 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				A3E94F92AFA6FE0763C267DB /* Account.swift */,
+				DD0593312A46968F799D622A /* AppModel.swift */,
+				72145F25F630088F80138CF3 /* GlobalHotKey.swift */,
+				BFABF67E35143D4273C3064B /* QuickLookupPanel.swift */,
+				F7EAF3445E1A7453D8D5075E /* ScriptureText.swift */,
+				E5F11F4495C369BC40E305CF /* Theme.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		2E20E7E35AF267877A27B90D /* App */ = {
+			isa = PBXGroup;
+			children = (
+				D1AB8EA0CA5FEC5F5C816531 /* LogosMacApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		4922405877F3DEE49C1EC3F1 /* LogosMacTests */ = {
+			isa = PBXGroup;
+			children = (
+				E192AD495E073B8F4EA7A07E /* StudyModelTests.swift */,
+				98A26DE484D3C72B19809561 /* Under Test */,
+			);
+			path = LogosMacTests;
+			sourceTree = "<group>";
+		};
+		4B19CF352E981F03EE4DB0DD /* LogosMac */ = {
+			isa = PBXGroup;
+			children = (
+				7F9505FA5D97C6B8BCCF4982 /* Assets.xcassets */,
+				14415A7B7CEC10A14CA2FE1E /* LogosMac.entitlements */,
+				2E20E7E35AF267877A27B90D /* App */,
+				2C4BA4FEE0AC5AC834F74969 /* Core */,
+				1BA7D1BD279077B1270CEFDE /* Views */,
+			);
+			path = LogosMac;
+			sourceTree = "<group>";
+		};
+		5BF040A4904DA94C0554D69B /* Brand */ = {
+			isa = PBXGroup;
+			children = (
+				0DDD17E1857026304BDA8F3F /* horizon_0.jpg */,
+				D2C8FBEF1B1524C4863C0B62 /* horizon_1.jpg */,
+				1DA117EF829B8465219D8FF2 /* horizon_2.jpg */,
+				98F507CCD05C5C864BEE99C7 /* horizon_3.jpg */,
+				AF3A5383755822C48D03090D /* horizon_4.jpg */,
+				B273FB6222CF00D2709912EB /* horizon_5.jpg */,
+				A72000527F8FF16ADD55DDBB /* OFL.txt */,
+				2859E1B9A272D4EB79EC55AE /* Urbanist-SemiBold.ttf */,
+			);
+			name = Brand;
+			sourceTree = "<group>";
+		};
+		67CF72EB88A24AD1CD629791 = {
+			isa = PBXGroup;
+			children = (
+				4B19CF352E981F03EE4DB0DD /* LogosMac */,
+				4922405877F3DEE49C1EC3F1 /* LogosMacTests */,
+				2BBDA3CACF2FD8607A0CAC5C /* Shared */,
+				736CE6A42C9480EEA651814E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		736CE6A42C9480EEA651814E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				90A064B0074773775A405B59 /* LogosMac.app */,
+				F342A65DE4641EC59B80C22C /* LogosMacTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		98A26DE484D3C72B19809561 /* Under Test */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = "Under Test";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6DF79EF2C6CF61AE6DEAE5B3 /* LogosMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DD5C5B4F207CA7ECE1B90484 /* Build configuration list for PBXNativeTarget "LogosMac" */;
+			buildPhases = (
+				2604EA213EA31CAC2AC7D810 /* Sources */,
+				89AC6B0D5E1A18BE93BF08AB /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LogosMac;
+			packageProductDependencies = (
+			);
+			productName = LogosMac;
+			productReference = 90A064B0074773775A405B59 /* LogosMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+		EF3E90F4FE94DA42BD717D3E /* LogosMacTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0F1400AB956CF1D0E0A6860D /* Build configuration list for PBXNativeTarget "LogosMacTests" */;
+			buildPhases = (
+				32FF465117803FC3B445DF40 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LogosMacTests;
+			packageProductDependencies = (
+			);
+			productName = LogosMacTests;
+			productReference = F342A65DE4641EC59B80C22C /* LogosMacTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		DD21529BB35D2345E4C02C59 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					6DF79EF2C6CF61AE6DEAE5B3 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					EF3E90F4FE94DA42BD717D3E = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 8CB3412ABA616FE5C5F9552B /* Build configuration list for PBXProject "LogosMac" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 67CF72EB88A24AD1CD629791;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 736CE6A42C9480EEA651814E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				6DF79EF2C6CF61AE6DEAE5B3 /* LogosMac */,
+				EF3E90F4FE94DA42BD717D3E /* LogosMacTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		89AC6B0D5E1A18BE93BF08AB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2D288DB4BE336D0875E730A6 /* Assets.xcassets in Resources */,
+				55BE23561846863319115F1D /* OFL.txt in Resources */,
+				90EB8D59CF916A13811DDE90 /* Urbanist-SemiBold.ttf in Resources */,
+				57FD81C126D8529F944D9E15 /* horizon_0.jpg in Resources */,
+				693ACB556F0FD03F6B94431D /* horizon_1.jpg in Resources */,
+				EB79E5EAFC12F75B37D8A85B /* horizon_2.jpg in Resources */,
+				08516E3B92A8954EB6EE1FF2 /* horizon_3.jpg in Resources */,
+				DB2EE1D98C9FA97C47241B18 /* horizon_4.jpg in Resources */,
+				2E7BE3668027869259D6AE77 /* horizon_5.jpg in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2604EA213EA31CAC2AC7D810 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D22C11F08B863FA506575BCF /* Account.swift in Sources */,
+				E92FACCFC2F0B934E00B4B38 /* AppModel.swift in Sources */,
+				0038AC37C4DFBC4E1A6294B1 /* BookView.swift in Sources */,
+				82CD903925FE59A516297807 /* ChapterReader.swift in Sources */,
+				B5F0844E7DC02305EA160B21 /* Components.swift in Sources */,
+				A23896226AB7B3B633477A33 /* GlobalHotKey.swift in Sources */,
+				18E0BFD89CAD4866E2769449 /* LogosMacApp.swift in Sources */,
+				5186541149A377A8D2845EAA /* MenuBarContent.swift in Sources */,
+				EF89D94FD0E05D96F82D7633 /* PersonalViews.swift in Sources */,
+				DEF05578BBE1006293F96451 /* PlansView.swift in Sources */,
+				80F434B2E4D9E1F310B9463D /* QuickLookupPanel.swift in Sources */,
+				F6E1CC89C0F63FB25D3F0C05 /* ScriptureText.swift in Sources */,
+				4C7D89BEC5183ACD1559702E /* SearchView.swift in Sources */,
+				D1BF3C6E0A383A34F658F2B3 /* SettingsView.swift in Sources */,
+				6D83EF167ABF17989AC42A1A /* SignInView.swift in Sources */,
+				6B49CE6B3FF0F1BA87662339 /* StudyAPI.swift in Sources */,
+				3977944CD23671BB435A6FE5 /* StudyWindow.swift in Sources */,
+				B52CB94CBB844F133579A746 /* Theme.swift in Sources */,
+				EF73C65B655B27CDE3EBD762 /* TodayView.swift in Sources */,
+				1EDF72D1E1222D6C2A6A650C /* VerseInspector.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		32FF465117803FC3B445DF40 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				041A1A95D99184A84F1BFF5B /* ScriptureText.swift in Sources */,
+				6C543BEBB5F4A78334C80220 /* StudyAPI.swift in Sources */,
+				52639AAF3DABB7D15F187466 /* StudyModelTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		247DD26164CDC7D654F8570A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.logosgye.mac.tests;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		3AF1FDE34505B1F325A8F7D1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		3D214FBDBDAC959975A3D720 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.logosgye.mac.tests;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		89FC1840F133262368D3C148 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		A5C03074F86C65BEE98BD583 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = LogosMac/LogosMac.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LogosMac/Info.plist;
+				INFOPLIST_PREPROCESS = YES;
+				INFOPLIST_PREPROCESSOR_DEFINITIONS = "LOGOS_LOCAL_API=1";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				LOGOS_READER_API = "http://127.0.0.1:3001";
+				PRODUCT_BUNDLE_IDENTIFIER = org.logosgye.mac;
+				PRODUCT_NAME = Logos;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		E82718832BD2D45887041DA1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = LogosMac/LogosMac.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LogosMac/Info.plist;
+				INFOPLIST_PREPROCESS = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				LOGOS_READER_API = "https://app.withlogos.app";
+				PRODUCT_BUNDLE_IDENTIFIER = org.logosgye.mac;
+				PRODUCT_NAME = Logos;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0F1400AB956CF1D0E0A6860D /* Build configuration list for PBXNativeTarget "LogosMacTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3D214FBDBDAC959975A3D720 /* Debug */,
+				247DD26164CDC7D654F8570A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8CB3412ABA616FE5C5F9552B /* Build configuration list for PBXProject "LogosMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3AF1FDE34505B1F325A8F7D1 /* Debug */,
+				89FC1840F133262368D3C148 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DD5C5B4F207CA7ECE1B90484 /* Build configuration list for PBXNativeTarget "LogosMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5C03074F86C65BEE98BD583 /* Debug */,
+				E82718832BD2D45887041DA1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = DD21529BB35D2345E4C02C59 /* Project object */;
+}

@@ -6,17 +6,6 @@ import SwiftUI
 import UserNotifications
 #endif
 
-struct ReadingVerse: Codable, Identifiable, Hashable {
-    let verseId: UUID
-    let book: String
-    let chapter: Int
-    let verse: Int
-    let reference: String
-    let text: String
-    struct Translation: Codable, Hashable { let code: String; let name: String }
-    let translation: Translation
-    var id: UUID { verseId }
-}
 struct ReadingTopic: Decodable, Identifiable { let id: UUID; let name: String }
 struct VerseList: Decodable { let verses: [ReadingVerse] }
 struct TopicList: Decodable { let topics: [ReadingTopic] }
@@ -402,7 +391,21 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
         return try await apiRequest("account/agreements/" + agreement.id.uuidString.lowercased(), method: "PATCH", body: body, personal: true)
     }
 
+    /// Bible study endpoints share this account's origin, session and 401 handling.
+    var study: StudyAPI {
+        StudyAPI { [weak self] path, method, body, personal in
+            guard let self else { throw CancellationError() }
+            // The API rejects a POST without a JSON content type, so always send a body.
+            return try await self.apiData(path, method: method, body: method == "POST" ? body ?? [:] : body, personal: personal)
+        }
+    }
+
     private func apiRequest<T: Decodable>(_ path: String, method: String, body: [String: Any]?, personal: Bool) async throws -> T {
+        try JSONDecoder().decode(T.self, from: await apiData(path, method: method, body: body, personal: personal))
+    }
+
+    /// Returns the raw body of a 2xx response, which is empty for 204.
+    private func apiData(_ path: String, method: String, body: [String: Any]?, personal: Bool) async throws -> Data {
         guard let base = Self.apiOrigin, let url = URL(string: "/api/" + path, relativeTo: base)?.absoluteURL else {
             throw ReaderError(message: "Configure the reading API address for this build.")
         }
@@ -425,6 +428,6 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
             throw error
         }
         guard owner == initialOwner else { throw CancellationError() }
-        return try JSONDecoder().decode(T.self, from: data)
+        return data
     }
 }

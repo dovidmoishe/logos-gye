@@ -52,6 +52,7 @@ import { ScoringService } from "./reading/recommendations/scoring.service";
 import { UsersController } from "./reading/users/users.controller";
 import { UsersService } from "./reading/users/users.service";
 import { LibraryController } from "./reading/library.controller";
+import { StudyController } from "./reading/study/study.controller";
 
 type DemoRequest = Request & { workspace: string };
 @Controller("api/partners")
@@ -92,7 +93,7 @@ class ReadinessController {
 
 @Module({
   controllers: [
-    FeedController, TopicsController, OnboardingController, InteractionsController, UsersController, LibraryController,
+    FeedController, TopicsController, OnboardingController, InteractionsController, UsersController, LibraryController, StudyController,
     WaitlistController, PartnerController, ReadinessController,
     AccountController, AccountDeletionController, EmailAuthController,
     DeviceController,
