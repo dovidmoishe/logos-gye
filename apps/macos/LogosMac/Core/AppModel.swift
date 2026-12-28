@@ -83,6 +83,7 @@ enum Preference {
     @ObservationIgnored weak var activeWindow: StudyWindowModel?
     /// A search handed to the next study window that opens.
     var pendingSearch: String?
+    var pendingPartners = false
 
     var showMenuBarExtra = UserDefaults.standard.object(forKey: Preference.showMenuBarExtra) as? Bool ?? true {
         didSet {

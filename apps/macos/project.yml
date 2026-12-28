@@ -28,6 +28,8 @@ targets:
       # Shared with the iPhone app. Referenced, not copied.
       - path: ../ios/Shared/StudyAPI.swift
         group: Shared
+      - path: ../ios/Shared/Accountability.swift
+        group: Shared
       # DNS probe shared with the iPhone website filter.
       - path: ../ios/Pilot/ResolverProbe.swift
         group: Shared
