@@ -28,6 +28,7 @@
 		A710D56AC58A40E58B401025 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7C0C1836201047A5AA93CB17 /* PrivacyInfo.xcprivacy */; };
 		EAD5C1B98D3F14CE2FA9726B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2B6247D1B2B000DC6E8BCC97 /* Assets.xcassets */; };
 		5A7D10C0B1B1E00000000001 /* StudyAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7D10C0B1B1E00000000002 /* StudyAPI.swift */; };
+		5A7D10C0B1B1F00000000001 /* Accountability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7D10C0B1B1F00000000002 /* Accountability.swift */; };
 		5A7D10C0B1B1E00000000003 /* BibleStudy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7D10C0B1B1E00000000004 /* BibleStudy.swift */; };
 		5A7D10C0B1B1E00000000005 /* ReadingPlans.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7D10C0B1B1E00000000006 /* ReadingPlans.swift */; };
 /* End PBXBuildFile section */
@@ -91,6 +92,7 @@
 		E96BA6119FE799F4906A1845 /* PilotHome.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PilotHome.swift; sourceTree = "<group>"; };
 		F32EB02244935879AD672A72 /* ResolverProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResolverProbe.swift; sourceTree = "<group>"; };
 		5A7D10C0B1B1E00000000002 /* StudyAPI.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StudyAPI.swift; sourceTree = "<group>"; };
+		5A7D10C0B1B1F00000000002 /* Accountability.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Accountability.swift; sourceTree = "<group>"; };
 		5A7D10C0B1B1E00000000004 /* BibleStudy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BibleStudy.swift; sourceTree = "<group>"; };
 		5A7D10C0B1B1E00000000006 /* ReadingPlans.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReadingPlans.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -184,6 +186,7 @@
 			isa = PBXGroup;
 			children = (
 				5A7D10C0B1B1E00000000002 /* StudyAPI.swift */,
+				5A7D10C0B1B1F00000000002 /* Accountability.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -375,6 +378,7 @@
 				D2A1501CA30447E290D63001 /* ReaderClient.swift in Sources */,
 				D2A1501CA30447E290D63003 /* LiveReader.swift in Sources */,
 				5A7D10C0B1B1E00000000001 /* StudyAPI.swift in Sources */,
+				5A7D10C0B1B1F00000000001 /* Accountability.swift in Sources */,
 				5A7D10C0B1B1E00000000003 /* BibleStudy.swift in Sources */,
 				5A7D10C0B1B1E00000000005 /* ReadingPlans.swift in Sources */,
 				BEDA77304C7654CAFCD39CA3 /* DashboardConnection.swift in Sources */,

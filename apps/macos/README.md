@@ -7,6 +7,8 @@ macOS 14 or later. SwiftUI, Swift 5 language mode, no third-party dependencies.
 ## Features
 
 - **Study window** (`NavigationSplitView`). The sidebar has Today, Search, Highlights & Notes, Reading Plans, Saved, and the Bible split by testament.
+  - **Partners** shows invitations, who can see your report, people you support, weekly grouped counts, and email permissions. Use the share sheet to reach out. Nothing is sent automatically by the share buttons. Owners enable protection alerts from their reporting phone.
+  - **Vulnerable hours** in Partners schedules up to 12 local reminders. Choose every day or a specific weekday and a local time. Clicking a reminder opens Partners. Notifications require permission on this Mac and do not sync to other devices.
   - **Today**: verse of the day (read, copy, share, open in a new window), today's chapters from each plan in progress with Mark Complete, and Continue reading.
   - **Chapter reader**: serif type with KJV supplied words in italics, previous and next chapter (⌘[ and ⌘], toolbar buttons and links at the end of the chapter), text size (⌘+, ⌘−, ⌘0, toolbar), and a translation picker that appears once the API serves more than one translation.
   - **Selecting verses**: click a verse, ⌘-click or ⇧-click to select several, ↑/↓ to move, ⇧↑/⇧↓ to extend. Keys 1–5 highlight in five colours, Delete removes the highlight, Return toggles the inspector, Esc clears the selection, and ⌘C copies the passage with its reference.

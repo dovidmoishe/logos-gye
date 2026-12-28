@@ -2,6 +2,26 @@ import Network
 import XCTest
 
 final class PilotUITests: XCTestCase {
+    func testVulnerableHourReminder() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO"]
+        app.launch()
+        enterHomeIfNeeded(app)
+        app.buttons["Settings"].tap()
+        app.buttons["Vulnerable hours"].tap()
+        let add = app.buttons["Add reminder"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
+        if allow.waitForExistence(timeout: 4) { allow.tap() }
+        let remove = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove Every day'")).firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        add.tap()
+        XCTAssertTrue(app.staticTexts["A reminder already covers this time."].waitForExistence(timeout: 4))
+        remove.tap()
+        XCTAssertFalse(remove.exists)
+    }
+
     func testDailyReminder() {
         let app = XCUIApplication()
         app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO"]

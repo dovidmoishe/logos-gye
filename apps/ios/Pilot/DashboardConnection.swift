@@ -138,29 +138,13 @@ struct DashboardConnection: View {
     }
 }
 
-struct PartnerAgreement: Decodable, Identifiable {
-    static let scope = "weekly-blocked-counts-v1"
-    let id: UUID
-    let recipient: String
-    let owner: String
-    let status: String
-    let expiresAt: Double
-    let canShareBack: Bool?
-    let reportingDeviceId: String?
-    let reportingDeviceName: String?
-    let needsRenewal: Bool?
-    let ownerGap: Bool?
-    let partnerGap: Bool?
-    let ownerAlerts: Bool?
-    let partnerAlerts: Bool?
-}
-
 struct PartnerInformation: View {
     @EnvironmentObject private var account: ReaderAccount
     @Environment(\.scenePhase) private var phase
     @State private var dashboard: URL?
     @State private var shareTarget: PartnerAgreement?
     @State private var rows: [PartnerAgreement] = []
+    @State private var revision = 0
     @State private var busy = false
     @State private var loaded = false
     @State private var message: String?
@@ -188,7 +172,12 @@ struct PartnerInformation: View {
             if let email = account.email {
                 if !loaded && message == nil { ProgressView("Loading agreements") }
                 if loaded && rows.isEmpty { Text("No partners yet").foregroundStyle(.secondary) }
-                ForEach(rows) { row in
+                if !rows.isEmpty {
+                    Section("Partner dashboard") {
+                        PartnerOverview(rows: rows, email: email)
+                    }
+                }
+                ForEach(rows.sorted { $0.priority < $1.priority }) { row in
                     agreement(row, email: email)
                 }
                 Button("Refresh agreements") { Task { await refresh() } }.disabled(busy)
@@ -289,6 +278,14 @@ struct PartnerInformation: View {
                 Text("Expires " + Date(timeIntervalSince1970: row.expiresAt / 1000).formatted(date: .abbreviated, time: .omitted)).font(.caption)
             }
             if row.status == "Connected" && !renewal {
+                if !outgoing {
+                    PartnerSnapshot {
+                        try await account.weeklyReport(for: row)
+                    }.id(revision)
+                    ShareLink(item: PartnerAgreement.checkIn) {
+                        Label("Ask how they’re doing", systemImage: "message")
+                    }
+                }
                 let approved = (outgoing ? row.ownerAlerts : row.partnerAlerts) == true
                 let otherApproved = (outgoing ? row.partnerAlerts : row.ownerAlerts) == true
                 let reverse = rows.first { $0.owner == row.recipient && $0.recipient == row.owner && $0.needsRenewal != true && ["Connected", "Pending"].contains($0.status) }
@@ -341,7 +338,11 @@ struct PartnerInformation: View {
         busy = true; message = nil
         defer { busy = false }
         do {
-            rows = try await operation()
+            let owner = account.owner
+            let result = try await operation()
+            guard account.owner == owner else { return false }
+            rows = result
+            revision += 1
             loaded = true
             return true
         } catch {
@@ -349,27 +350,6 @@ struct PartnerInformation: View {
             return false
         }
     }
-}
-
-struct PartnerActivity: Decodable {
-    let status: String
-    let groupedRequests: Int?
-    var description: String {
-        switch status {
-        case "observed": return "Grouped requests observed: " + String(groupedRequests ?? 0)
-        case "awaiting_source": return "Activity reporting hasn’t been connected for this iPhone yet."
-        default: return "Waiting for the first reported block."
-        }
-    }
-}
-struct PartnerWeek: Decodable {
-    struct Observations: Decodable { let coverage: String; let groupedRequests: Int? }
-    let observations: Observations?
-    enum Status: String, Decodable { case available, unavailable, awaitingFirstWeek = "awaiting_first_week" }
-    let status: Status
-    let weekStart: Double
-    let weekEnd: Double
-    let groupedRequests: Int?
 }
 
 private struct PartnerWeekView: View {

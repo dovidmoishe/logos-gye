@@ -1,3 +1,4 @@
+import UserNotifications
 import AppKit
 import SwiftUI
 
@@ -29,7 +30,31 @@ struct LogosMacApp: App {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list]
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+              response.notification.request.identifier.hasPrefix(VulnerableReminders.prefix) else { return }
+        await MainActor.run {
+            let app = AppModel.shared
+            NSApp.activate(ignoringOtherApps: true)
+            if let active = app.activeWindow, let window = active.window {
+                active.select(.partners)
+                window.makeKeyAndOrderFront(nil)
+            } else {
+                app.pendingPartners = true
+                app.openWindow?(value: StudyWindowValue())
+            }
+        }
+    }
+
     private var defaultsObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {

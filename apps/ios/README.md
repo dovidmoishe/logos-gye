@@ -83,6 +83,12 @@ The journal illustration in the WelcomeJournal asset set was created with built-
 
 > Style reference only. Create a single original landscape 3:2 transparent-background cutout illustration for a mindful iPhone app: an open pocket journal with two check marks, a lavender bookmark, a pencil, and a tiny sprouting plant in a cup. Strong black ink silhouettes, white paper planes, bold offset hard shadows, editorial flat vector-like artwork. Cluster the overlapping objects in a lively diagonal composition, generous clear margin, legible at 300px. No text, interface, buttons, borders, gray backdrop or screenshot.
 
+### Partner dashboard and vulnerable hours
+
+In **Protection → Accountability partner**, review incoming invitations, see who supports whom, and view the most recent reporting week for someone you support. **Ask how they’re doing** opens the share sheet with a private message draft and no report data.
+
+In **Home → Settings → Vulnerable hours**, add up to 12 daily or weekday reminders at local times. These are separate from daily and weekly check-ins. Tapping a reminder opens a private check-in. Reminders stay on this phone and can be removed individually.
+
 ### When DNS is switched off
 
 Home checks the installed Logos DNS profile when it appears or the app returns to the foreground. If the profile is disabled, Home shows how to select it again. This check cannot detect a switch that was reversed before Logos ran. A removed profile, a failed settings read, or interference from another VPN may leave Home without a warning.

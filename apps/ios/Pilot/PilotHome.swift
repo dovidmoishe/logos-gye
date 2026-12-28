@@ -44,7 +44,7 @@ final class CheckInNotifications: NSObject, UNUserNotificationCenterDelegate, Ob
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-              [Self.daily, "weekly-private-check-in"].contains(response.notification.request.identifier) else { return }
+              response.notification.request.identifier.hasPrefix(VulnerableReminders.prefix) || [Self.daily, "weekly-private-check-in"].contains(response.notification.request.identifier) else { return }
         await MainActor.run { self.requested = true }
     }
 }
@@ -434,6 +434,11 @@ private struct PilotSettings: View {
                 }
                 Section("Encouragement") { ModePicker(faith: $faith) }
                 DailyReminder()
+                Section {
+                    NavigationLink("Vulnerable hours") {
+                        Form { VulnerableReminders() }.navigationTitle("Reminders")
+                    }
+                }
                 Section {
                     Toggle("Weekly check-in reminder", isOn: Binding(get: { enabled }, set: { value in
                         busy = true
