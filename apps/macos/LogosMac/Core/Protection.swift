@@ -53,7 +53,7 @@ import Security
             guard manager.isEnabled else { status = .awaitingApproval; return }
             let url = (settings as? NEDNSOverHTTPSSettings)?.serverURL
             if url?.host?.lowercased() == Self.familiesHost { status = .families }
-            else if let url, url == resolverURL || UserDefaults.standard.bool(forKey: Keys.accountDNS) { status = .logos }
+            else if let url, url == resolverURL { status = .logos }
             else { status = .other }
         } catch {
             status = .unknown
@@ -70,11 +70,16 @@ import Security
     func useLogosDNS() async {
         await change {
             if self.resolverURL == nil { try await self.connect() }
-            guard let resolver = self.resolverURL else {
-                throw APIError(message: "Your account didn’t return a Logos DNS address for this Mac.")
-            }
-            try await self.save(self.logosDNS(resolver), accountDNS: true)
+            try await self.installAccountDNS()
         }
+    }
+
+    private func installAccountDNS() async throws {
+        guard let resolver = resolverURL else {
+            throw APIError(message: "Your account didn’t return a Logos DNS address for this Mac.")
+        }
+        let settings = try await logosDNS(resolver)
+        try await save(settings, accountDNS: true)
     }
 
     func remove() async {
@@ -118,6 +123,11 @@ import Security
 
     private func save(_ settings: NEDNSSettings, accountDNS: Bool) async throws {
         try await manager.loadFromPreferences()
+        if accountDNS {
+            guard let resolverURL, (settings as? NEDNSOverHTTPSSettings)?.serverURL == resolverURL else {
+                throw CancellationError()
+            }
+        }
         manager.dnsSettings = settings
         manager.localizedDescription = "Logos"
         manager.onDemandRules = nil
@@ -179,7 +189,15 @@ import Security
     }
 
     func reconnect() async {
-        await change { try await self.connect(reconnect: true) }
+        await change {
+            try await self.connect(reconnect: true)
+            guard self.supported, UserDefaults.standard.bool(forKey: Keys.accountDNS) else { return }
+            try await self.manager.loadFromPreferences()
+            guard let installed = self.manager.dnsSettings as? NEDNSOverHTTPSSettings,
+                  let url = installed.serverURL, url.host?.lowercased() != Self.familiesHost,
+                  url != self.resolverURL else { return }
+            try await self.installAccountDNS()
+        }
     }
 
     // MARK: Connection check
