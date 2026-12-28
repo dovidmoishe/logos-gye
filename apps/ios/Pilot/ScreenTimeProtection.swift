@@ -79,10 +79,7 @@ struct ScreenTimeProtection: View {
                 }
             }
             DisclosureGroup("Set a Screen Time passcode with a partner") {
-                Text("Together, open Settings → Screen Time. Turn on App & Website Activity if prompted.")
-                Text("For a filter controlled by the passcode, turn on Content & Privacy Restrictions. Under App Store, Media, Web & Games (Content Restrictions on older versions), open Web Content and select Limit Adult Websites.")
-                Text("Choose Lock Screen Time Settings (under Passcode & Management on some versions). Ask your partner to enter and confirm a separate four-digit code and keep it for you.")
-                Text("Agree on how to recover access. Apple Account recovery can reset this passcode. The code protects Apple’s Screen Time settings. Individual Logos authorization can still be revoked.")
+                PartnerPasscodeSteps()
             }
             if !error.isEmpty { Text(error).font(.footnote) }
         } header: {
@@ -112,5 +109,44 @@ struct ScreenTimeProtection: View {
         let categories = value.categoryTokens
         ScreenTimePolicy.setShields(value)
         saved = apps.isEmpty && domains.isEmpty && categories.isEmpty ? Data() : (try? JSONEncoder().encode(value)) ?? Data()
+    }
+}
+
+struct PartnerPasscodeSteps: View {
+    var body: some View {
+        Text("Together, open Settings → Screen Time. Turn on App & Website Activity if prompted.")
+        Text("For a filter controlled by the passcode, turn on Content & Privacy Restrictions. Under App Store, Media, Web & Games (Content Restrictions on older versions), open Web Content and select Limit Adult Websites.")
+        Text("Choose Lock Screen Time Settings (under Passcode & Management on some versions). Ask your partner to enter and confirm a separate four-digit code and keep it for you.")
+        Text("Agree on how to recover access. Apple Account recovery can reset this passcode. The code protects Apple’s Screen Time settings. Individual Logos authorization can still be revoked.")
+    }
+}
+
+struct BackupFilterGuide: View {
+    @AppStorage("backup.webConfirmed") private var webConfirmed = false
+    @AppStorage("backup.codeConfirmed") private var codeConfirmed = false
+
+    var body: some View {
+        List {
+            Section {
+                Text("Apple’s built-in website filter works separately from Logos DNS. A trusted person can keep the Screen Time passcode so changing the filter takes their help.")
+                ShareLink(item: "Could we set up Screen Time together on my iPhone? I’d like you to keep the Screen Time passcode and check in with me tonight.") {
+                    Label("Ask someone to help", systemImage: "square.and.arrow.up")
+                }
+            }
+            Section("1 · Your turn") {
+                Text("In Settings → Screen Time, turn on App & Website Activity and Content & Privacy Restrictions. Open App Store, Media, Web & Games → Web Content and choose Limit Adult Websites.")
+                Toggle("I turned on Limit Adult Websites", isOn: $webConfirmed)
+            }
+            Section("2 · Pass the phone to your partner") {
+                Text("Partner, agree on how to recover access first. In Screen Time, choose Lock Screen Time Settings under Passcode & Management. Enter and confirm a separate code and keep it safe. If a code already exists, change it together.")
+                Text("Apple Account recovery can reset the code. Logos never asks for it.")
+                Toggle("My partner keeps the code", isOn: $codeConfirmed)
+            }
+            Section("3 · Check together") {
+                Text("Open Web Content again and check that changing the restriction requires the code. Update the switches above if anything changes. These are your own confirmations on this phone.")
+                Text("The code doesn’t lock DNS or prevent revoking Logos access. You can both opt in to protection alerts for the reporting phone.")
+                NavigationLink("Accountability partner") { PartnerInformation() }
+            }
+        }.navigationTitle("Backup filter").navigationBarTitleDisplayMode(.inline)
     }
 }
