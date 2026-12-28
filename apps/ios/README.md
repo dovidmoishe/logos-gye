@@ -6,7 +6,7 @@ Open Logos.xcodeproj and run the Logos scheme. The deployment target is iOS 17. 
 
 ## Using the pilot
 
-On first launch, the three introduction screens cover Logos, encouragement style and privacy. **Finish introduction** opens the email screen. Enter your email, then the one-time code from your inbox, or continue as a guest to reach Home. Replay the three screens from **Home → Settings → View introduction**. Settings also includes appearance, encouragement style and the weekly reminder.
+On first launch, the three introduction screens cover Logos, encouragement style and privacy. **Finish introduction** opens the email screen. Enter your email, then the one-time code from your inbox, or continue as a guest to reach Home. Replay the three screens from **Home → Settings → View introduction**. Settings also includes appearance, encouragement style and check-in reminders. Choose **Daily check-in** and **Schedule daily reminder** to opt in at a local time. Changing the time requires **Save new time**. The weekly Sunday reminder is separate. Tapping a reminder opens the private check-in. Neither the feeling nor a missed check-in triggers partner mail.
 
 **Home** shows the check-in streak and the last seven days. Tap **Check in** to save a feeling on this phone or delete the latest check-in and its day. The reader menu offers six offline verses from Psalm 23 in the Authorized King James Version (1769 edition), drawn from the Logos KJV corpus. Swipe vertically or use **Next verse**, then tap **Read chapter** for context. Home offers **Continue reading** after the reader opens the sample. The reading position is stored on this phone.
 
@@ -82,6 +82,14 @@ Generation prompt:
 The journal illustration in the WelcomeJournal asset set was created with built-in ImageGen from the supplied style reference. Prompt:
 
 > Style reference only. Create a single original landscape 3:2 transparent-background cutout illustration for a mindful iPhone app: an open pocket journal with two check marks, a lavender bookmark, a pencil, and a tiny sprouting plant in a cup. Strong black ink silhouettes, white paper planes, bold offset hard shadows, editorial flat vector-like artwork. Cluster the overlapping objects in a lively diagonal composition, generous clear margin, legible at 300px. No text, interface, buttons, borders, gray backdrop or screenshot.
+
+### When DNS is switched off
+
+Home checks the installed Logos DNS profile when it appears or the app returns to the foreground. If the profile is disabled, Home shows how to select it again. This check cannot detect a switch that was reversed before Logos ran. A removed profile, a failed settings read, or interference from another VPN may leave Home without a warning.
+
+In **Protection → Set up a backup filter**, follow the steps with a trusted person to set up Apple’s separate web restriction. Logos cannot lock the DNS selector. Use **Protection health** to review DNS, Screen Time access and saved shields. The two backup confirmations are manual and remain on the phone until changed.
+
+On a connected report, both people must enable **Protection alerts by email** under **Accountability partner**. The owner enables alerts on the reporting iPhone. Logos checks on foregrounding, DNS configuration notifications, Screen Time authorization changes, in-app filter changes and best-effort background refresh. The server can queue a notice for disabled protection or 48 hours without updates. Notices are rate limited. A report of missing protection cannot establish intent. Use **I need support now** on Home to share a message yourself, even without an active agreement.
 
 ### Screen Time shield
 

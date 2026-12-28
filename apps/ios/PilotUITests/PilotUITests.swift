@@ -2,6 +2,61 @@ import Network
 import XCTest
 
 final class PilotUITests: XCTestCase {
+    func testDailyReminder() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO"]
+        app.launch()
+        enterHomeIfNeeded(app)
+        app.buttons["Settings"].tap()
+        let schedule = app.buttons["Schedule daily reminder"]
+        let stop = app.buttons["Turn off daily reminder"]
+        XCTAssertTrue(schedule.waitForExistence(timeout: 5))
+        schedule.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
+        if allow.waitForExistence(timeout: 4) { allow.tap() }
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        stop.tap()
+        XCTAssertTrue(schedule.waitForExistence(timeout: 4))
+    }
+
+    func testDisabledDNSLeadsToBackupFilter() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO", "-simulateDNSOff"]
+        app.launch()
+        enterHomeIfNeeded(app)
+        app.buttons["Review protection"].tap()
+        app.buttons["backupFilter"].tap()
+        XCTAssertTrue(app.buttons["Ask someone to help"].waitForExistence(timeout: 4))
+        let web = app.switches["I turned on Limit Adult Websites"]
+        XCTAssertTrue(web.waitForExistence(timeout: 4))
+        if web.value as? String != "1" {
+            web.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(web.value as? String, "1")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.swipeUp()
+        let status = app.descendants(matching: .any)["backupStatus"]
+        XCTAssertTrue(status.waitForExistence(timeout: 4))
+        XCTAssertEqual(status.value as? String, "You confirmed")
+    }
+
+    func testReachOutWithoutPartner() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO"]
+        app.launch()
+        enterHomeIfNeeded(app)
+        app.buttons["I need support now"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Can you call me now'")).firstMatch.waitForExistence(timeout: 4))
+        app.buttons["I slipped"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'I had a setback'")).firstMatch.exists)
+        XCTAssertTrue(app.buttons["Choose someone to message"].isEnabled)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Check in"].waitForExistence(timeout: 3))
+    }
+
     func testSwipeBetweenOfflineVerses() {
         let app = XCUIApplication()
         app.launchArguments = ["-homeIntroductionComplete", "YES", "-introAccountPending", "NO",

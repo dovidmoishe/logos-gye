@@ -1,0 +1,9 @@
+// Builds are ad-hoc signed without the DNS Settings entitlement by default, so anyone can run them.
+// Website filtering needs a team-signed build: copy Signing.local.example.xcconfig to
+// Signing.local.xcconfig (ignored by git) and set your team there.
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+CODE_SIGN_ENTITLEMENTS = LogosMac/LogosMac.entitlements
+
+#include? "Signing.local.xcconfig"

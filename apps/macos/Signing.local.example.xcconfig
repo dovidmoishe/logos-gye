@@ -1,0 +1,5 @@
+// Copy to Signing.local.xcconfig to build a signed Mac app with website filtering.
+// The team needs the Network Extensions (DNS Settings) capability for org.logosgye.mac.
+DEVELOPMENT_TEAM = 9VP4A9RGBQ
+CODE_SIGN_IDENTITY = Apple Development
+CODE_SIGN_ENTITLEMENTS = LogosMac/LogosMacProtection.entitlements

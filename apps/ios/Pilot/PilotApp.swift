@@ -1,3 +1,4 @@
+import UserNotifications
 import CoreText
 import SwiftUI
 import NetworkExtension
@@ -10,6 +11,7 @@ struct PilotApp: App {
         do { try ReaderAccount.applyRequestedLocalRefresh() }
         catch { print("Local refresh pending: " + error.localizedDescription) }
         #endif
+        UNUserNotificationCenter.current().delegate = CheckInNotifications.shared
         ProtectionCheckIn.register()
         for (name, ext) in [("Urbanist-SemiBold","ttf"), ("Satoshi-Regular","otf")] {
             if let url = Bundle.main.url(forResource: name, withExtension: ext) {
@@ -39,6 +41,9 @@ struct ProtectionView: View {
     @AppStorage("lastDNSCheck") private var result = ""
     @State private var checkedThisSession = false
     @State private var confirmRemoval = false
+    @AppStorage("backup.webConfirmed") private var webConfirmed = false
+    @AppStorage("backup.codeConfirmed") private var codeConfirmed = false
+    @AppStorage(ScreenTimePolicy.selectionKey) private var selections = Data()
     private let manager = NEDNSSettingsManager.shared()
 
     var body: some View {
@@ -68,11 +73,39 @@ struct ProtectionView: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }.accessibilityIdentifier("shieldSettings")
-                NavigationLink("Accountability partner") { PartnerInformation() }
+                NavigationLink {
+                    BackupFilterGuide()
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Set up a backup filter")
+                        Text("Keep filtering when DNS is off with a Screen Time passcode held by someone you trust.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }.accessibilityIdentifier("backupFilter")
+                NavigationLink {
+                    PartnerInformation()
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Accountability partner")
+                        Text("Manage protection alerts and weekly reports").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }.accessibilityLabel("Accountability partner")
                 if canCheck || !known {
                     Button("Website filter settings") { showFilterSettings = true }
                 }
             }.listRowBackground(PilotTheme.card)
+            Section("Protection health") {
+                LabeledContent("DNS filter", value: dnsHealth)
+                LabeledContent("Screen Time access", value: authorization.authorizationStatus.permitsProtection ? "Allowed" : "Off")
+                LabeledContent("App and site shields", value: authorization.authorizationStatus.permitsProtection && !selections.isEmpty ? "Configured" : "Off")
+                LabeledContent("Backup web filter", value: webConfirmed ? "You confirmed" : "Unconfirmed")
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Backup web filter")
+                    .accessibilityValue(webConfirmed ? "You confirmed" : "Unconfirmed")
+                    .accessibilityIdentifier("backupStatus")
+                LabeledContent("Partner passcode", value: codeConfirmed ? "You confirmed" : "Unconfirmed")
+                Text("Logos can check DNS settings and Screen Time access. Only you and your partner can confirm Apple’s web restriction and passcode.").font(.footnote)
+            }
         }
         .scrollContentBackground(.hidden)
         .background(PilotTheme.canvas)
@@ -81,6 +114,16 @@ struct ProtectionView: View {
         .screenTitle("Protection")
         .navigationDestination(isPresented: $showFilterSettings) { filterSettings }
         .task(id: phase) { if phase == .active { await refresh() } }
+    }
+
+    private var dnsHealth: String {
+        #if targetEnvironment(simulator)
+        return "Unavailable"
+        #else
+        guard known else { return readError == nil ? "Checking…" : "Unknown" }
+        guard installed && enabled else { return "Off" }
+        return isFamilies ? "Families on" : "On"
+        #endif
     }
 
     private var isFamilies: Bool { enabled && activeURL?.host?.lowercased() == "family.cloudflare-dns.com" }
@@ -97,7 +140,7 @@ struct ProtectionView: View {
         #else
         guard known else { return readError == nil ? "Checking status…" : "Status unavailable" }
         if !installed { return "Filter is off" }
-        return enabled ? "Filter is enabled" : "One step left"
+        return enabled ? "Filter is enabled" : "Logos DNS is off"
         #endif
     }
     private var filterDetail: String {

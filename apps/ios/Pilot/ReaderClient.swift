@@ -128,12 +128,13 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
         try SessionKeychain.save(nil)
         let defaults = UserDefaults.standard
         let preferences = ["homeIntroductionComplete", "introAccountPending", "faithMode", "darkAppearance",
-                           "readingVerse", "checkInDays", "lastCheckIn", "lastFeeling", "reader.live"]
+                           "readingVerse", "checkInDays", "lastCheckIn", "lastFeeling", "reader.live",
+                           "backup.webConfirmed", "backup.codeConfirmed"]
         let positions = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("reader.resume.") }
         for key in preferences + positions { defaults.removeObject(forKey: key) }
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: ["weekly-private-check-in"])
-        center.removeDeliveredNotifications(withIdentifiers: ["weekly-private-check-in"])
+        center.removePendingNotificationRequests(withIdentifiers: ["weekly-private-check-in", CheckInNotifications.daily])
+        center.removeDeliveredNotifications(withIdentifiers: ["weekly-private-check-in", CheckInNotifications.daily])
         try files.removeItem(at: marker)
         print("Logos personal data refreshed")
         #if !targetEnvironment(simulator)
@@ -349,7 +350,7 @@ final class ReaderTransport: NSObject, URLSessionTaskDelegate {
         let enrolling = enabled && agreement.owner.lowercased() == email?.lowercased()
         if enrolling {
             #if targetEnvironment(simulator)
-            throw ReaderError(message: "Enable protection-gap emails on the iPhone you want to monitor.")
+            throw ReaderError(message: "Enable protection alerts on the iPhone you want to monitor.")
             #else
             try await connectPhone()
             try Task.checkCancellation()

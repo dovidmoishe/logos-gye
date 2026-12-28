@@ -172,96 +172,26 @@ struct PartnerInformation: View {
 
     var body: some View {
         List {
-            Section("Partner agreements") {
-                Text("Share weekly grouped counts of blocked adult-category requests after both people agree.")
-                if let email = account.email {
-                    if !loaded && message == nil { ProgressView("Loading agreements") }
-                    if loaded && rows.isEmpty { Text("No partners yet").foregroundStyle(.secondary) }
-                    ForEach(rows) { row in
-                        let outgoing = row.owner.lowercased() == email.lowercased()
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(outgoing ? row.recipient : row.owner).font(.headline)
-                            Text((outgoing ? "Your report" : "Their report") + " · " + row.status).font(.subheadline).foregroundStyle(.secondary)
-                            if let device = row.reportingDeviceName {
-                                Text("Reporting phone: " + device).font(.footnote)
-                            }
-                            if row.needsRenewal == true && ["Connected", "Pending"].contains(row.status) {
-                                Text("Send a new invitation to confirm the reporting phone and recipient.").font(.footnote)
-                                if outgoing {
-                                    Button("Renew invitation") { recipient = row.recipient; consent = false; adding = true }
-                                }
-                            }
-                            if row.status == "Pending" {
-                                Text("Expires " + Date(timeIntervalSince1970: row.expiresAt / 1000).formatted(date: .abbreviated, time: .omitted)).font(.caption)
-                            }
-                            if row.status == "Connected" {
-                                let approved = (outgoing ? row.ownerAlerts : row.partnerAlerts) == true
-                                let otherApproved = (outgoing ? row.partnerAlerts : row.ownerAlerts) == true
-                                let reverse = rows.first { $0.owner == row.recipient && $0.recipient == row.owner && ["Connected", "Pending"].contains($0.status) }
-                                if let reverse {
-                                    Text(reverse.status == "Connected" ? "Sharing both ways" : "Return invitation pending").font(.footnote)
-                                } else if !outgoing {
-                                    if row.canShareBack == true {
-                                        Button("Share my report too") { shareTarget = row }
-                                    } else {
-                                        Text("Connect your iPhone to share your report back.").font(.footnote)
-                                    }
-                                }
-                                if row.recipient.contains("@") && row.needsRenewal != true {
-                                    Toggle("Check-in emails", isOn: Binding(get: { approved }, set: { enabled in
-                                        Task { _ = await update { try await account.setAlerts(for: row, enabled: enabled) } }
-                                    }))
-                                    Text(approved && otherApproved ? "Both agreed. The partner can receive at most one check-in email per hour. Additional blocks still count." : "When both agree, share this week’s observed count and send the partner at most one check-in email per hour.").font(.footnote)
-                                    Toggle("Protection-gap emails", isOn: Binding(get: {
-                                        (outgoing ? row.ownerGap : row.partnerGap) == true
-                                    }, set: { enabled in
-                                        Task { _ = await update { try await account.setGapAlerts(for: row, enabled: enabled) } }
-                                    }))
-                                    Text("When both agree, the partner gets an email if the selected phone reports a protection setting is off, or after 48 hours without an update. iPhone checks DNS and Screen Time access. Android checks DNS and permission for selected app pauses. Offline phones can miss updates.")
-                                        .font(.footnote)
-                                    if row.ownerGap == true || row.partnerGap == true {
-                                        Text(row.ownerGap == true && row.partnerGap == true ? "Both agreed to gap emails." : "Waiting for the other person to agree.").font(.footnote)
-                                    }
-                                }
-                                NavigationLink("View weekly report") { PartnerWeekView(agreement: row) }
-                            }
-                            if row.status == "Pending" && !outgoing {
-                                HStack {
-                                    Button("Accept weekly scope") { change(row, "accept") }.disabled(row.needsRenewal == true)
-                                    Button("Decline") { change(row, "decline") }
-                                }
-                            } else if row.status == "Connected" || row.status == "Pending" {
-                                Button(row.status == "Pending" ? "Cancel invitation" : "Revoke access") { change(row, "revoke") }
-                            }
-                        }.buttonStyle(.borderless).disabled(busy)
-                    }
-                    if !adding { Button("Add partner") { adding = true } }
-                    Button("Refresh agreements") { Task { await refresh() } }.disabled(busy)
+            Section {
+                Text("Partners see a weekly count of blocked requests to adult sites. Site names and private check-ins stay private. Background activity can also cause blocks.")
+                    .font(.subheadline)
+                DisclosureGroup("How protection alerts work") {
+                    Text("Choose a partner below. Both of you must turn on protection alerts by email for the same report. You can each stop them at any time. Alerts can be delayed and don’t include sites or private check-ins.")
+                }
+                SupportButton()
+                if account.email != nil {
+                    Button("Add partner") { recipient = ""; consent = false; message = nil; adding = true }
+                        .disabled(busy)
                 } else { Button("Sign in to manage partners") { signingIn = true } }
                 if let message { Text(message).font(.footnote) }
             }
-            if adding && account.email != nil {
-                Section("Invite a partner") {
-                    TextField("Partner email or pilot username", text: $recipient)
-                        .textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled()
-                        .focused($editingRecipient).submitLabel(.done).onSubmit { editingRecipient = false }
-                        .onChange(of: recipient) { _, _ in consent = false }
-                    Toggle("Share weekly counts from my iPhone", isOn: $consent)
-                        .accessibilityIdentifier("partnerConsent")
-                        .onChange(of: consent) { _, approved in if approved { editingRecipient = false } }
-                    Button("Create invitation") {
-                        Task {
-                            if await update({ try await account.invitePartner(recipient) }) {
-                                adding = false; recipient = ""; consent = false
-                                message = "Invitation ready. Your partner can sign in to Logos to respond."
-                            }
-                        }
-                    }.disabled(!consent || recipient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    Button("Cancel") { adding = false; recipient = ""; consent = false }
-                    DisclosureGroup("How reporting works") {
-                        Text("An iPhone using Logos DNS or an enrolled Gateway connection can report adult-domain blocks. Logos groups retries by domain and keeps the weekly total for 30 days. Either person can end sharing and remove the stored totals.")
-                    }
-                }.disabled(busy)
+            if let email = account.email {
+                if !loaded && message == nil { ProgressView("Loading agreements") }
+                if loaded && rows.isEmpty { Text("No partners yet").foregroundStyle(.secondary) }
+                ForEach(rows) { row in
+                    agreement(row, email: email)
+                }
+                Button("Refresh agreements") { Task { await refresh() } }.disabled(busy)
             }
             if let dashboard { Link("Open dashboard", destination: dashboard) }
             Section {
@@ -293,7 +223,108 @@ struct PartnerInformation: View {
         } message: { row in
             Text("Invite " + row.owner + " to see weekly blocked-request counts from your iPhone. Sharing starts when they accept.")
         }
+        .sheet(isPresented: $adding) {
+            NavigationStack {
+                Form {
+                    if let message { Text(message).font(.footnote) }
+                    Section("Invite a partner") {
+                        TextField("Partner email or pilot username", text: $recipient)
+                            .textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled()
+                            .focused($editingRecipient).submitLabel(.done).onSubmit { editingRecipient = false }
+                            .onChange(of: recipient) { _, _ in consent = false }
+                        Toggle("Share weekly counts from my iPhone", isOn: $consent)
+                            .accessibilityIdentifier("partnerConsent")
+                            .onChange(of: consent) { _, approved in if approved { editingRecipient = false } }
+                        Button("Create invitation") {
+                            Task {
+                                if await update({ try await account.invitePartner(recipient) }) {
+                                    adding = false; recipient = ""; consent = false
+                                    message = "Invitation ready. Your partner can sign in to Logos to respond."
+                                }
+                            }
+                        }.disabled(!consent || recipient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        Button("Cancel") { adding = false; recipient = ""; consent = false }
+                        DisclosureGroup("How reporting works") {
+                            Text("An iPhone using Logos DNS or an enrolled Gateway connection can report adult-domain blocks. Logos groups retries by domain and keeps the weekly total for 30 days. Either person can end sharing and remove the stored totals.")
+                        }
+                    }.disabled(busy)
+                }.navigationTitle("Invite a partner").navigationBarTitleDisplayMode(.inline)
+            }.interactiveDismissDisabled(busy)
+        }
         .sheet(isPresented: $signingIn) { NavigationStack { ReaderSignIn { signingIn = false } } }
+    }
+
+    private func alertStatus(_ mine: Bool, _ theirs: Bool) -> String {
+        if mine && theirs { return "On for both of you." }
+        if mine { return "Waiting for them to turn this on." }
+        if theirs { return "They agreed. Turn this on to start emails." }
+        return "Off until you both agree."
+    }
+
+    private func agreement(_ row: PartnerAgreement, email: String) -> some View {
+        let outgoing = row.owner.lowercased() == email.lowercased()
+        let renewal = row.needsRenewal == true && ["Connected", "Pending"].contains(row.status)
+        return Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(outgoing ? row.recipient : row.owner).font(.headline).privacySensitive()
+                if renewal {
+                    Label("New invitation needed", systemImage: "exclamationmark.circle")
+                    Text(outgoing ? "Invite this person again from this iPhone. They must accept before new counts can be shared." : "Ask this person to invite you again from their phone before you can receive new counts.")
+                } else if row.status == "Pending" {
+                    Text(outgoing ? "Waiting for them to accept" : "They invited you to see their report").font(.subheadline.bold())
+                    Text(outgoing ? "They can sign in to Logos and open Accountability partner to accept. Nothing is shared yet." : "Accept to see their weekly counts. Your own report stays private.")
+                } else if row.status == "Connected" {
+                    Label(outgoing ? "They can see your weekly report" : "You can see their weekly report", systemImage: "checkmark.circle")
+                } else {
+                    Text((outgoing ? "Your report" : "Their report") + " · " + row.status)
+                }
+                if let device = row.reportingDeviceName {
+                    Text("Reporting phone: " + device).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if renewal && outgoing {
+                Button("Send a new invitation") { recipient = row.recipient; consent = false; message = nil; adding = true }
+            }
+            if row.status == "Pending" {
+                Text("Expires " + Date(timeIntervalSince1970: row.expiresAt / 1000).formatted(date: .abbreviated, time: .omitted)).font(.caption)
+            }
+            if row.status == "Connected" && !renewal {
+                let approved = (outgoing ? row.ownerAlerts : row.partnerAlerts) == true
+                let otherApproved = (outgoing ? row.partnerAlerts : row.ownerAlerts) == true
+                let reverse = rows.first { $0.owner == row.recipient && $0.recipient == row.owner && $0.needsRenewal != true && ["Connected", "Pending"].contains($0.status) }
+                if let reverse {
+                    Text(reverse.status == "Connected" ? "You both have access to each other’s reports" : "Return invitation pending").font(.footnote)
+                } else if !outgoing {
+                    if row.canShareBack == true {
+                        Button("Share my report too") { shareTarget = row }
+                    } else {
+                        Text("Connect your iPhone to share your report back.").font(.footnote)
+                    }
+                }
+                if row.recipient.contains("@") && row.needsRenewal != true {
+                    let gap = (outgoing ? row.ownerGap : row.partnerGap) == true
+                    let otherGap = (outgoing ? row.partnerGap : row.ownerGap) == true
+                    Toggle("Check-in emails", isOn: Binding(get: { approved }, set: { enabled in
+                        Task { _ = await update { try await account.setAlerts(for: row, enabled: enabled) } }
+                    }))
+                    Text(alertStatus(approved, otherApproved) + " After a block, " + (outgoing ? "they" : "you") + " can get up to one email per hour. This also shares the observed count for this week.").font(.footnote)
+                    Toggle("Protection alerts by email", isOn: Binding(get: { gap }, set: { enabled in
+                        Task { _ = await update { try await account.setGapAlerts(for: row, enabled: enabled) } }
+                    }))
+                    Text(alertStatus(gap, otherGap) + (outgoing ? " They" : " You") + " can get an email if this phone reports DNS or Screen Time access is off, or after 48 hours without an update. Brief changes can be missed. An alert doesn’t tell you why protection changed.").font(.footnote)
+                }
+            }
+            if row.status == "Connected" {
+                NavigationLink(renewal ? "View previous report" : "View weekly report") { PartnerWeekView(agreement: row) }
+            }
+            if row.status == "Pending" && !outgoing {
+                if !renewal { Button("Accept invitation") { change(row, "accept") } }
+                Button("Decline") { change(row, "decline") }
+            } else if row.status == "Connected" || row.status == "Pending" {
+                Button(row.status == "Pending" ? "Cancel invitation" : "Revoke access") { change(row, "revoke") }
+            }
+        } header: { Text(outgoing ? "Your report" : "Their report") }
+        .disabled(busy)
     }
 
     private func refresh() async {

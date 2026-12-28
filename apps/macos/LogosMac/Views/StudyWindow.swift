@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum SidebarItem: Hashable {
-    case today, search, annotations, plans, saved
+    case today, search, annotations, plans, saved, protection
     case book(Int)
 
     var title: String {
@@ -12,6 +12,7 @@ enum SidebarItem: Hashable {
         case .annotations: "Highlights & Notes"
         case .plans: "Reading Plans"
         case .saved: "Saved"
+        case .protection: "Protection"
         case .book: "Book"
         }
     }
@@ -22,6 +23,7 @@ enum SidebarItem: Hashable {
         case .annotations: "highlighter"
         case .plans: "calendar"
         case .saved: "bookmark"
+        case .protection: "checkmark.shield"
         case .book: "book.closed"
         }
     }
@@ -156,7 +158,7 @@ struct StudyWindow: View {
         let defaults = UserDefaults.standard
         guard !Self.debugArgumentsApplied else { return }
         Self.debugArgumentsApplied = true
-        let sections: [String: SidebarItem] = ["today": .today, "search": .search, "annotations": .annotations, "plans": .plans, "saved": .saved]
+        let sections: [String: SidebarItem] = ["today": .today, "search": .search, "annotations": .annotations, "plans": .plans, "saved": .saved, "protection": .protection]
         if let section = defaults.string(forKey: "LogosDebugSection").flatMap({ sections[$0] }) { model.select(section) }
         if let query = defaults.string(forKey: "LogosDebugSearch") { model.search(query) }
         if let parts = defaults.string(forKey: "LogosDebugChapter")?.split(separator: ".").compactMap({ Int($0) }), parts.count >= 2 {
@@ -185,7 +187,7 @@ struct StudyWindow: View {
     private var sidebar: some View {
         List(selection: Binding(get: { model.selection }, set: { model.select($0) })) {
             Section {
-                ForEach([SidebarItem.today, .search, .annotations, .plans, .saved], id: \.self) { item in
+                ForEach([SidebarItem.today, .search, .annotations, .plans, .saved, .protection], id: \.self) { item in
                     Label(item.title, systemImage: item.symbol).tag(item)
                 }
             }
@@ -227,6 +229,7 @@ struct StudyWindow: View {
         case .annotations: AnnotationsView()
         case .plans: PlansView()
         case .saved: SavedView()
+        case .protection: ProtectionView()
         case .book(let order): BookView(order: order)
         }
     }

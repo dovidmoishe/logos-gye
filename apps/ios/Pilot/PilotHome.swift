@@ -1,4 +1,5 @@
 import FamilyControls
+import NetworkExtension
 import SwiftUI
 import UserNotifications
 
@@ -32,7 +33,24 @@ private enum HomeSheet: String, Identifiable {
     var id: Self { self }
 }
 
+final class CheckInNotifications: NSObject, UNUserNotificationCenterDelegate, ObservableObject {
+    static let shared = CheckInNotifications()
+    static let daily = "daily-private-check-in"
+    @Published var requested = false
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list]
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+              [Self.daily, "weekly-private-check-in"].contains(response.notification.request.identifier) else { return }
+        await MainActor.run { self.requested = true }
+    }
+}
+
 struct PilotHome: View {
+    @ObservedObject private var notifications = CheckInNotifications.shared
     @AppStorage("homeIntroductionComplete") private var onboarded = false
     @AppStorage("faithMode") private var faith = false
     @AppStorage("darkAppearance") private var dark = false
@@ -65,7 +83,7 @@ struct PilotHome: View {
                         readerPath = NavigationPath()
                         readerPath.append(route)
                         tab = .read
-                    }, settings: { sheet = .settings })
+                    }, settings: { sheet = .settings }, protection: { tab = .protection })
                     .tabItem { Label("Home", systemImage: "house") }.tag(AppTab.home)
                     NavigationStack(path: $readerPath) {
                         Group {
@@ -80,6 +98,13 @@ struct PilotHome: View {
                     .tabItem { Label("Read", systemImage: "book") }.tag(AppTab.read)
                     NavigationStack { ProtectionView() }
                         .tabItem { Label("Protection", systemImage: "shield") }.tag(AppTab.protection)
+                }
+                .onChange(of: notifications.requested, initial: true) { _, requested in
+                    if requested {
+                        tab = .home
+                        sheet = .checkIn
+                        notifications.requested = false
+                    }
                 }
                 .sheet(item: $sheet) { item in
                     switch item {
@@ -123,6 +148,9 @@ struct PilotHome: View {
                 await ProtectionCheckIn.report()
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .NEDNSSettingsConfigurationDidChange)) { _ in
+            Task { await ProtectionCheckIn.report() }
+        }
         .onChange(of: authorization.authorizationStatus) { _, _ in
             ScreenTimePolicy.restore()
             Task { await ProtectionCheckIn.report() }
@@ -138,6 +166,7 @@ private struct HomeView: View {
     let read: () -> Void
     let study: (StudyRoute) -> Void
     let settings: () -> Void
+    let protection: () -> Void
     @AppStorage("checkInDays") private var savedDays = ""
     @AppStorage("lastCheckIn") private var lastCheckIn = 0.0
 
@@ -149,6 +178,7 @@ private struct HomeView: View {
                 let streak = CheckInDays.streak(days, on: timeline.date)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
+                        DNSReminder(openProtection: protection)
                         VStack(alignment: .leading, spacing: 16) {
                             Label("Check-in streak", systemImage: "sun.horizon").font(.headline)
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -173,6 +203,7 @@ private struct HomeView: View {
                         Button(action: checkIn) {
                             Label("Check in", systemImage: "plus").frame(maxWidth: .infinity).padding(.vertical, 6)
                         }.buttonStyle(.borderedProminent).controlSize(.large)
+                        SupportButton()
                         if let reference {
                             Button(action: read) {
                                 HStack {
@@ -350,6 +381,7 @@ private struct PauseView: View {
                         Text("Choose a feeling").tag("")
                         ForEach(["Steady", "Having a hard moment", "Ready to refocus"], id: \.self) { Text($0) }
                     }
+                    if feeling == "Having a hard moment" { SupportButton() }
                     Button("Save check-in") {
                         let now = Date.now
                         var days = CheckInDays.records(savedDays, latest: lastCheckIn)
@@ -401,6 +433,7 @@ private struct PilotSettings: View {
                     Button("View introduction", action: showIntroduction)
                 }
                 Section("Encouragement") { ModePicker(faith: $faith) }
+                DailyReminder()
                 Section {
                     Toggle("Weekly check-in reminder", isOn: Binding(get: { enabled }, set: { value in
                         busy = true
@@ -450,5 +483,154 @@ private struct PilotSettings: View {
             try await center.add(UNNotificationRequest(identifier: reminderID, content: content, trigger: trigger))
             enabled = true
         } catch { message = "The reminder could not be scheduled. Please retry." }
+    }
+}
+
+struct SupportButton: View {
+    @State private var showing = false
+    @State private var afterSlip = false
+
+    private var draft: String {
+        afterSlip
+            ? "I had a setback today. Could we talk for a few minutes and check in again tonight?"
+            : "I’m having a hard moment. Can you call me now or stay on chat with me for a few minutes?"
+    }
+
+    var body: some View {
+        Button {
+            afterSlip = false
+            showing = true
+        } label: {
+            Label("I need support now", systemImage: "bubble.left.and.bubble.right")
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+        .sheet(isPresented: $showing) {
+            NavigationStack {
+                Form {
+                    Section {
+                        Picker("What’s happening?", selection: $afterSlip) {
+                            Text("I’m struggling").tag(false)
+                            Text("I slipped").tag(true)
+                        }.pickerStyle(.segmented)
+                        Text(afterSlip
+                             ? "A setback doesn’t erase your effort. Close what you were looking at and move somewhere you feel less alone."
+                             : "Step away from what’s pulling you in. Try sitting near someone for the next ten minutes.")
+                    }
+                    Section {
+                        Text(draft).textSelection(.enabled)
+                        ShareLink(item: draft) {
+                            Label("Choose someone to message", systemImage: "square.and.arrow.up")
+                        }
+                    } header: { Text("Ask for a check-in") } footer: {
+                        Text("Choose a trusted person in the share sheet. Logos won’t send anything automatically or include your report.")
+                    }
+                }
+                .navigationTitle("Reach out")
+                .toolbar { Button("Done") { showing = false } }
+            }
+        }
+    }
+}
+
+private struct DNSReminder: View {
+    let openProtection: () -> Void
+    @Environment(\.scenePhase) private var phase
+    @State private var switchedOff = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if switchedOff {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Logos DNS is off", systemImage: "exclamationmark.shield")
+                        .font(.headline)
+                    Text("Open Settings → General → VPN & Device Management → DNS. Select Logos, then come back here.")
+                        .font(.subheadline)
+                    Button("Review protection", action: openProtection)
+                        .buttonStyle(.bordered)
+                }
+                .padding().background(PilotTheme.card, in: RoundedRectangle(cornerRadius: 16))
+            }
+        }
+        .task(id: phase) {
+            guard phase == .active else { return }
+            #if targetEnvironment(simulator)
+            switchedOff = ProcessInfo.processInfo.arguments.contains("-simulateDNSOff")
+            #else
+            let manager = NEDNSSettingsManager.shared()
+            do {
+                try await manager.loadFromPreferences()
+                guard !Task.isCancelled else { return }
+                switchedOff = manager.dnsSettings != nil && !manager.isEnabled
+            } catch {
+                if !Task.isCancelled { switchedOff = false }
+            }
+            #endif
+        }
+    }
+}
+
+private struct DailyReminder: View {
+    @Environment(\.scenePhase) private var phase
+    @State private var time = Calendar.current.date(bySettingHour: 20, minute: 0, second: 0, of: .now) ?? .now
+    @State private var scheduled: DateComponents?
+    @State private var busy = false
+    @State private var error: String?
+    private let center = UNUserNotificationCenter.current()
+
+    var body: some View {
+        Section {
+            DatePicker("Daily check-in", selection: $time, displayedComponents: .hourAndMinute)
+            if scheduled == nil || scheduled?.hour != components.hour || scheduled?.minute != components.minute {
+                Button(scheduled == nil ? "Schedule daily reminder" : "Save new time") {
+                    busy = true
+                    Task { await schedule() }
+                }
+            }
+            if let scheduled {
+                if let date = Calendar.current.date(from: scheduled) {
+                    Text("Every day at " + date.formatted(date: .omitted, time: .shortened))
+                }
+                Button("Turn off daily reminder") {
+                    center.removePendingNotificationRequests(withIdentifiers: [CheckInNotifications.daily])
+                    self.scheduled = nil
+                    error = nil
+                }
+            }
+            if let error { Text(error).font(.footnote) }
+        } footer: {
+            Text("Even on good days. Tap “Time for a check-in.” to check in privately. Weekly reminders are separate.")
+        }
+        .disabled(busy)
+        .task(id: phase) {
+            guard phase == .active, !busy else { return }
+            let requests = await center.pendingNotificationRequests()
+            let settings = await center.notificationSettings()
+            guard !Task.isCancelled, !busy else { return }
+            let request = requests.first { $0.identifier == CheckInNotifications.daily }
+            scheduled = (request?.trigger as? UNCalendarNotificationTrigger)?.dateComponents
+            if let scheduled, let saved = Calendar.current.date(from: scheduled) { time = saved }
+            error = settings.authorizationStatus == .denied ? "Notifications are off. Allow Logos notifications in Settings." : nil
+        }
+    }
+
+    private var components: DateComponents {
+        Calendar.current.dateComponents([.hour, .minute], from: time)
+    }
+
+    @MainActor private func schedule() async {
+        defer { busy = false }
+        do {
+            guard try await center.requestAuthorization(options: [.alert]) else {
+                error = "Allow Logos notifications in iPhone Settings."
+                return
+            }
+            let content = UNMutableNotificationContent()
+            content.body = "Time for a check-in."
+            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
+            try await center.add(UNNotificationRequest(identifier: CheckInNotifications.daily, content: content, trigger: trigger))
+            scheduled = trigger.dateComponents
+            error = nil
+        } catch { self.error = "Couldn’t schedule the daily reminder. Try again." }
     }
 }

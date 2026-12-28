@@ -48,6 +48,9 @@ test("account sessions and one-use scoped device credentials over HTTP", async (
   const scope = "weekly-blocked-counts-v1";
   const phone = await (await request("/account/devices/connect", "POST",
     { installation: randomUUID(), create: true }, { cookie })).json();
+  const mac = await (await request("/account/devices/connect", "POST",
+    { installation: randomUUID(), create: true, platform: "mac" }, { cookie })).json();
+  assert.equal((await app.get(Database).pool.query("select name from devices where id=$1", [mac.id])).rows[0].name, "Mac");
   const invite = await request(
     "/account/agreements",
     "POST",
